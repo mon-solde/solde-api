@@ -14,6 +14,10 @@ import { AddRepaymentHttpController } from './commands/add-repayment/add-repayme
 import { AddRepaymentService } from './commands/add-repayment/add-repayment.service';
 import { DeleteRepaymentHttpController } from './commands/delete-repayment/delete-repayment.http.controller';
 import { DeleteRepaymentService } from './commands/delete-repayment/delete-repayment.service';
+import { HandoverDebtHttpController } from './commands/handover-debt/handover-debt.http.controller';
+import { HandoverDebtService } from './commands/handover-debt/handover-debt.service';
+import { DepositRepaymentHttpController } from './commands/deposit-repayment/deposit-repayment.http.controller';
+import { DepositRepaymentService } from './commands/deposit-repayment/deposit-repayment.service';
 import { FindDebtsHttpController } from './queries/find-debts/find-debts.http.controller';
 import { FindDebtsQueryHandler } from './queries/find-debts/find-debts.query-handler';
 import { SetDebtSettledHttpController } from './commands/set-debt-settled/set-debt-settled.http.controller';
@@ -30,6 +34,8 @@ const httpControllers = [
   DeleteDebtHttpController,
   AddRepaymentHttpController,
   DeleteRepaymentHttpController,
+  HandoverDebtHttpController,
+  DepositRepaymentHttpController,
   FindDebtsHttpController,
   SetDebtSettledHttpController,
   SetDebtForgivenHttpController,
@@ -43,6 +49,8 @@ const commandHandlers: Provider[] = [
   DeleteDebtService,
   AddRepaymentService,
   DeleteRepaymentService,
+  HandoverDebtService,
+  DepositRepaymentService,
   SetDebtSettledService,
   SetDebtForgivenService,
   CreateSoldVehicleDebtsService,

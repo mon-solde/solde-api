@@ -14,6 +14,10 @@ export class BudgetSavingsWithdrawalResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ description: 'Amount in cents' }) amount: number;
   @ApiProperty({ enum: ['BANK', 'CASH'] }) source: string;
+  @ApiProperty({
+    description: 'false = amount set aside but not yet deposited into savings',
+  })
+  isSettled: boolean;
   @ApiProperty() date: Date;
 }
 

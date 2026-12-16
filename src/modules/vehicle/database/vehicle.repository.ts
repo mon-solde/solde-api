@@ -28,6 +28,7 @@ export type SoldVehicleRecord = {
   cashierId: string;
   bankAmount?: number | null;
   cashAmount?: number | null;
+  isSettled: boolean;
 };
 
 export type VehicleModel = {
@@ -116,6 +117,7 @@ export class VehicleRepository
         cashierId: props.soldVehicle.cashierId,
         bankAmount: props.soldVehicle.bankAmount ?? null,
         cashAmount: props.soldVehicle.cashAmount ?? null,
+        isSettled: props.soldVehicle.isSettled,
       },
     });
   }
@@ -132,6 +134,7 @@ export class VehicleRepository
             payerId: p.payerId,
             amount: p.amount,
             source: p.source,
+            isSettled: p.isSettled,
             imputedToId: p.imputedToId ?? null,
           })),
         },
@@ -185,6 +188,7 @@ export class VehicleRepository
             payerId: p.payerId,
             amount: p.amount,
             source: p.source,
+            isSettled: p.isSettled,
             imputedToId: p.imputedToId ?? null,
           })),
         },
@@ -202,6 +206,50 @@ export class VehicleRepository
     return this.client.expensePayer.findMany({
       where: { expense: { vehicleId } },
       select: { payerId: true, imputedToId: true, amount: true },
+    });
+  }
+
+  async settleOwnerPayments(
+    vehicleId: string,
+    expenseId: string,
+    ownerId: string,
+  ): Promise<Array<{
+    amount: number;
+    imputedToId: string | null;
+    date: Date;
+  }> | null> {
+    const expense = await this.client.expense.findFirst({
+      where: { id: expenseId, vehicleId },
+      select: { date: true },
+    });
+    if (!expense) return null;
+
+    const pending = await this.client.expensePayer.findMany({
+      where: { expenseId, payerId: ownerId, isSettled: false },
+      select: { id: true, amount: true, imputedToId: true },
+    });
+    await this.client.expensePayer.updateMany({
+      where: { id: { in: pending.map((p: { id: string }) => p.id) } },
+      data: { isSettled: true },
+    });
+    return pending.map((p: { amount: number; imputedToId: string | null }) => ({
+      amount: p.amount,
+      imputedToId: p.imputedToId,
+      date: expense.date,
+    }));
+  }
+
+  async hasUnsettledExpensePayments(vehicleId: string): Promise<boolean> {
+    const count = await this.client.expensePayer.count({
+      where: { expense: { vehicleId }, isSettled: false },
+    });
+    return count > 0;
+  }
+
+  async markSaleDeposited(vehicleId: string): Promise<void> {
+    await this.client.soldVehicle.update({
+      where: { vehicleId },
+      data: { isSettled: true },
     });
   }
 

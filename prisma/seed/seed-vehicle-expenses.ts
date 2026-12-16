@@ -42,6 +42,7 @@ export async function seedVehicleExpenses(
         payerId: p.payerId,
         amount: toCents(p.amount),
         source: p.source,
+        isSettled: true,
         imputedToId: p.imputedToId,
       })),
     });

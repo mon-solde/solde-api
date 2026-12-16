@@ -43,6 +43,7 @@ export class CreateBorrowedDebtHttpController {
       description: body.description,
       bankAmount: body.bankAmount,
       cashAmount: body.cashAmount,
+      isSettled: true,
     });
 
     const result: Result<

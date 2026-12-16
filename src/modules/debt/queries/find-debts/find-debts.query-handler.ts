@@ -42,12 +42,14 @@ export type DebtListItem = {
   isRepaid: boolean;
   isManuallySettled: boolean;
   isForgiven: boolean;
+  isSettled: boolean;
   repayments: {
     id: string;
     amount: number;
     date: Date;
     note?: string;
     source: 'BANK' | 'CASH';
+    isSettled: boolean;
   }[];
 };
 
@@ -78,10 +80,11 @@ type DebtRow = {
     date: Date;
     note: string | null;
     source: string;
+    isSettled: boolean;
   }[];
   owner?: { user: UserInfo } | null;
   contact?: { user: UserInfo } | null;
-  manualDebt?: { description: string | null } | null;
+  manualDebt?: { description: string | null; isSettled: boolean } | null;
   soldVehicleDebt?: {
     soldVehicle: { vehicleId: string; vehicle?: { name: string } | null };
   } | null;
@@ -166,11 +169,11 @@ function buildOrderBy(orderBy: OrderBy) {
   }
 }
 
+// A repayment not deposited yet counts for nothing until it is.
 function totalRepaid(row: DebtRow): number {
-  const total = row.repayments.reduce(
-    (sum, r) => sum.add(eur(r.amount)),
-    eur(0),
-  );
+  const total = row.repayments
+    .filter((r) => r.isSettled)
+    .reduce((sum, r) => sum.add(eur(r.amount)), eur(0));
   return toCents(total);
 }
 
@@ -231,12 +234,14 @@ function toListItem(row: DebtRow): DebtListItem {
     isRepaid: isRepaid(row),
     isManuallySettled: row.overrideStatus === 'MANUALLY_SETTLED',
     isForgiven: isForgiven(row),
+    isSettled: row.manualDebt?.isSettled ?? true,
     repayments: row.repayments.map((r) => ({
       id: r.id,
       amount: r.amount,
       date: r.date,
       note: r.note ?? undefined,
       source: r.source as 'BANK' | 'CASH',
+      isSettled: r.isSettled,
     })),
   };
 }
@@ -257,7 +262,9 @@ function computeTotals(
   userId: string,
   items: readonly DebtListItem[],
 ): DebtTotals {
-  const lent = items.filter((d) => d.lenderId === userId);
+  // A debt whose money hasn't been handed over yet isn't owed to anyone —
+  // left out of the totals (it still shows in the list, with its badge).
+  const lent = items.filter((d) => d.lenderId === userId && d.isSettled);
   const borrowed = items.filter((d) => d.lenderId !== userId);
   const sum = (ds: readonly DebtListItem[]) =>
     ds.reduce((s, d) => s + d.remaining, 0);

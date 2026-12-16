@@ -49,6 +49,7 @@ export class VehicleMapper
               cashierId: record.soldVehicle.cashierId,
               bankAmount: record.soldVehicle.bankAmount ?? undefined,
               cashAmount: record.soldVehicle.cashAmount ?? undefined,
+              isSettled: record.soldVehicle.isSettled,
             }
           : undefined,
       },

@@ -59,6 +59,7 @@ export class FindDebtsHttpController {
           isRepaid: debt.isRepaid,
           isManuallySettled: debt.isManuallySettled,
           isForgiven: debt.isForgiven,
+          isSettled: debt.isSettled,
           repayments: debt.repayments,
         }),
       ),

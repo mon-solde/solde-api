@@ -16,6 +16,7 @@ export class AddSavingsWithdrawalCommand {
   readonly amount: number;
   readonly destination: 'BANK' | 'CASH';
   readonly withdrawalDate: Date;
+  readonly isSettled: boolean;
   constructor(props: AddSavingsWithdrawalCommand) {
     Object.assign(this, props);
   }
@@ -51,6 +52,7 @@ export class AddSavingsWithdrawalService implements ICommandHandler {
         amount: command.amount,
         source: command.destination,
         date: command.withdrawalDate,
+        isSettled: command.isSettled,
       }),
     );
 

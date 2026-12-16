@@ -59,6 +59,7 @@ export class FindMonthlyBudgetHttpController {
           id: w.id,
           amount: w.amount,
           source: w.source,
+          isSettled: w.isSettled,
           date: w.date,
         })),
       }),

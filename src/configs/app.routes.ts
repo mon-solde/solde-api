@@ -25,10 +25,12 @@ export const routesV1 = {
     byId: `${vehiclesRoot}/:vehicleId`,
     expenses: `${vehiclesRoot}/:vehicleId/expenses`,
     expenseById: `${vehiclesRoot}/:vehicleId/expenses/:expenseId`,
+    expensePayment: `${vehiclesRoot}/:vehicleId/expenses/:expenseId/payment`,
     events: `${vehiclesRoot}/:vehicleId/events`,
     eventById: `${vehiclesRoot}/:vehicleId/events/:eventId`,
     participants: `${vehiclesRoot}/:vehicleId/participants`,
     sale: `${vehiclesRoot}/:vehicleId/sale`,
+    saleDeposit: `${vehiclesRoot}/:vehicleId/sale/deposit`,
   },
   wallet: {
     root: walletsRoot,
@@ -41,6 +43,8 @@ export const routesV1 = {
     byId: `${debtsRoot}/:id`,
     repayments: `${debtsRoot}/:id/repayments`,
     repaymentById: `${debtsRoot}/:id/repayments/:repaymentId`,
+    repaymentDeposit: `${debtsRoot}/:id/repayments/:repaymentId/deposit`,
+    handover: `${debtsRoot}/:id/handover`,
     settled: `${debtsRoot}/:id/settled`,
     forgiven: `${debtsRoot}/:id/forgiven`,
   },
@@ -55,11 +59,14 @@ export const routesV1 = {
     byYearMonth: 'monthly-budgets/:year/:month',
     salary: 'monthly-budgets/:id/salary',
     savingsWithdrawals: 'monthly-budgets/:id/savings-withdrawals',
+    savingsWithdrawalDeposit:
+      'monthly-budgets/:id/savings-withdrawals/:withdrawalId/deposit',
     recurringCharges: 'monthly-budgets/:id/recurring-charges',
   },
   savings: {
     root: savingsRoot,
     byId: `${savingsRoot}/:id`,
+    settle: `${savingsRoot}/:id/settle`,
   },
   recurringCharge: {
     root: recurringChargesRoot,

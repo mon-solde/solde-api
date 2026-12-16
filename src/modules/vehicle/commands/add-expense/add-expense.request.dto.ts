@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -30,6 +31,16 @@ export class ExpensePayerDto {
   @IsOptional()
   @IsIn(['BANK', 'CASH'])
   readonly source?: 'BANK' | 'CASH';
+
+  // Only meaningful when this payer is the account owner — forced to true
+  // for a contact, whose money never touches the owner's savings.
+  @ApiProperty({
+    example: true,
+    description:
+      'false = money already withdrawn from savings but not yet paid out',
+  })
+  @IsBoolean()
+  readonly isSettled: boolean;
 
   @ApiPropertyOptional({ example: 'firebase-uid-456' })
   @IsOptional()

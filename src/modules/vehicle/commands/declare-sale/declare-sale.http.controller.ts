@@ -21,6 +21,7 @@ import {
   VehicleAccessDeniedError,
   VehicleAlreadySoldError,
   VehicleCashierNotParticipantError,
+  VehicleHasUnsettledExpensesError,
   VehicleNotFoundError,
   VehicleSaleReimbursementRequiresOwnerError,
 } from '@modules/vehicle/domain/vehicle.errors';
@@ -53,6 +54,7 @@ export class DeclareSaleHttpController {
       cashierId: body.cashierId,
       bankAmount: body.bankAmount,
       cashAmount: body.cashAmount,
+      isSettled: body.isSettled,
     });
 
     const result: Result<
@@ -61,6 +63,7 @@ export class DeclareSaleHttpController {
       | VehicleAccessDeniedError
       | VehicleAlreadySoldError
       | VehicleCashierNotParticipantError
+      | VehicleHasUnsettledExpensesError
       | VehicleSaleReimbursementRequiresOwnerError
     > = await this.commandBus.execute(command);
 
@@ -74,6 +77,7 @@ export class DeclareSaleHttpController {
         if (
           error instanceof VehicleAlreadySoldError ||
           error instanceof VehicleCashierNotParticipantError ||
+          error instanceof VehicleHasUnsettledExpensesError ||
           error instanceof VehicleSaleReimbursementRequiresOwnerError
         )
           throw new UnprocessableEntityException(error.message);

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsEnum, IsInt, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsInt, Min } from 'class-validator';
 
 export class AddSavingsWithdrawalRequestDto {
   @ApiProperty({ example: 50000, description: 'Amount in cents' })
@@ -14,4 +14,11 @@ export class AddSavingsWithdrawalRequestDto {
   @ApiProperty({ example: '2026-05-05' })
   @IsDateString()
   readonly withdrawalDate: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'false = amount set aside but not yet deposited into savings',
+  })
+  @IsBoolean()
+  readonly isSettled: boolean;
 }

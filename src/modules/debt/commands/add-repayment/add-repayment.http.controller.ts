@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -19,6 +20,7 @@ import { AuthenticatedUser } from '@modules/auth/domain/authenticated-user';
 import {
   DebtAccessDeniedError,
   DebtNotFoundError,
+  DebtNotHandedOverError,
 } from '../../domain/debt.errors';
 import { AddRepaymentCommand } from './add-repayment.command';
 import { AddRepaymentRequestDto } from './add-repayment.request.dto';
@@ -32,6 +34,10 @@ export class AddRepaymentHttpController {
   @ApiResponse({ status: HttpStatus.CREATED, type: IdResponse })
   @ApiResponse({ status: HttpStatus.NOT_FOUND, type: ApiErrorResponse })
   @ApiResponse({ status: HttpStatus.FORBIDDEN, type: ApiErrorResponse })
+  @ApiResponse({
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    type: ApiErrorResponse,
+  })
   async addRepayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') debtId: string,
@@ -39,7 +45,7 @@ export class AddRepaymentHttpController {
   ): Promise<IdResponse> {
     const result: Result<
       AggregateID,
-      DebtNotFoundError | DebtAccessDeniedError
+      DebtNotFoundError | DebtAccessDeniedError | DebtNotHandedOverError
     > = await this.commandBus.execute(
       new AddRepaymentCommand({
         debtId,
@@ -49,6 +55,7 @@ export class AddRepaymentHttpController {
         note: body.note,
         source: body.source,
         bankSplitAmount: body.bankSplitAmount,
+        isSettled: body.isSettled,
       }),
     );
 
@@ -59,6 +66,8 @@ export class AddRepaymentHttpController {
           throw new NotFoundException(error.message);
         if (error instanceof DebtAccessDeniedError)
           throw new ForbiddenException(error.message);
+        if (error instanceof DebtNotHandedOverError)
+          throw new UnprocessableEntityException(error.message);
         throw error;
       },
     });

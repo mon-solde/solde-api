@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsInt,
   IsDateString,
   IsOptional,
@@ -43,4 +44,12 @@ export class AddRepaymentRequestDto {
   @IsInt()
   @Min(0)
   readonly bankSplitAmount?: number;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'false = repayment received but not yet deposited into savings (only for a debt you lent)',
+  })
+  @IsBoolean()
+  readonly isSettled: boolean;
 }

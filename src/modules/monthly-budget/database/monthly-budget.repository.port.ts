@@ -29,6 +29,12 @@ export interface MonthlyBudgetRepositoryPort
       amount: number;
       source: 'BANK' | 'CASH';
       date: Date;
+      isSettled: boolean;
     },
   ): Promise<void>;
+  // false when the withdrawal doesn't belong to this budget.
+  markSavingsWithdrawalDeposited(
+    budgetId: string,
+    withdrawalId: string,
+  ): Promise<boolean>;
 }

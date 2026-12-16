@@ -15,6 +15,7 @@ export type ManualSavingsEventModel = {
   amount: number;
   label: string;
   date: Date;
+  isSettled: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -49,5 +50,12 @@ export class ManualSavingsEventRepository
       where: { id },
     });
     return result ? Some(this.mapper.toDomain(result)) : None;
+  }
+
+  async save(entity: ManualSavingsEventEntity): Promise<void> {
+    await this.client.manualSavingsEvent.update({
+      where: { id: entity.id },
+      data: { isSettled: entity.getProps().isSettled },
+    });
   }
 }

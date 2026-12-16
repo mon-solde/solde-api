@@ -41,6 +41,7 @@ export async function seedInitialSavings(api: ApiClient): Promise<void> {
     amount: toCents(35000),
     label: 'Starting savings',
     date,
+    isSettled: true,
   });
   await api.create('/v1/savings/events', {
     kind: 'ADDITION',
@@ -48,6 +49,7 @@ export async function seedInitialSavings(api: ApiClient): Promise<void> {
     amount: toCents(5000),
     label: 'Starting cash',
     date,
+    isSettled: true,
   });
 }
 
@@ -76,6 +78,7 @@ export async function seedSavings(api: ApiClient): Promise<void> {
       amount: toCents(amount),
       label,
       date: date.toISOString(),
+      isSettled: true,
     });
   }
 }

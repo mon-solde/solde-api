@@ -8,6 +8,9 @@ export interface ManualSavingsEventProps {
   amount: number;
   label: string;
   date: Date;
+  // WITHDRAWAL: false = taken out of savings but not yet spent.
+  // ADDITION: false = received but not yet deposited into savings.
+  isSettled: boolean;
 }
 
 // What a history entry is about, as raw data. The API never builds a display

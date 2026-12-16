@@ -168,6 +168,7 @@ export class MonthlyBudgetRepository
       amount: number;
       source: 'BANK' | 'CASH';
       date: Date;
+      isSettled: boolean;
     },
   ): Promise<void> {
     await this.client.monthlyBudgetSavingsWithdrawal.create({
@@ -177,7 +178,25 @@ export class MonthlyBudgetRepository
         amount: withdrawal.amount,
         source: withdrawal.source,
         date: withdrawal.date,
+        isSettled: withdrawal.isSettled,
       },
     });
+  }
+
+  async markSavingsWithdrawalDeposited(
+    budgetId: string,
+    withdrawalId: string,
+  ): Promise<boolean> {
+    const withdrawal =
+      await this.client.monthlyBudgetSavingsWithdrawal.findFirst({
+        where: { id: withdrawalId, budgetId },
+        select: { id: true },
+      });
+    if (!withdrawal) return false;
+    await this.client.monthlyBudgetSavingsWithdrawal.update({
+      where: { id: withdrawalId },
+      data: { isSettled: true },
+    });
+    return true;
   }
 }

@@ -8,18 +8,22 @@ import { CreateManualSavingsEventHttpController } from './commands/create-manual
 import { CreateManualSavingsEventService } from './commands/create-manual-event/create-manual-event.service';
 import { DeleteManualSavingsEventHttpController } from './commands/delete-savings-event/delete-savings-event.http.controller';
 import { DeleteManualSavingsEventService } from './commands/delete-savings-event/delete-savings-event.service';
+import { SettleManualSavingsEventHttpController } from './commands/settle-savings-event/settle-savings-event.http.controller';
+import { SettleManualSavingsEventService } from './commands/settle-savings-event/settle-savings-event.service';
 import { FindSavingsHistoryHttpController } from './queries/find-savings-events/find-savings-events.http.controller';
 import { FindSavingsHistoryQueryHandler } from './queries/find-savings-events/find-savings-events.query-handler';
 
 const httpControllers = [
   CreateManualSavingsEventHttpController,
   DeleteManualSavingsEventHttpController,
+  SettleManualSavingsEventHttpController,
   FindSavingsHistoryHttpController,
 ];
 
 const commandHandlers: Provider[] = [
   CreateManualSavingsEventService,
   DeleteManualSavingsEventService,
+  SettleManualSavingsEventService,
 ];
 
 const queryHandlers: Provider[] = [FindSavingsHistoryQueryHandler];

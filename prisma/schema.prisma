@@ -118,6 +118,10 @@ model SoldVehicle {
   /// partly in cash.
   bankAmount Int?
   cashAmount Int?
+  /// Only meaningful when the cashier is the account owner. false = sale
+  /// proceeds received but not yet deposited into savings (the sale itself
+  /// and its settlement debts count either way).
+  isSettled  Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -187,6 +191,10 @@ model ExpensePayer {
   /// of their own money pools (bank/cash) got debited. Null for a contact:
   /// their money never touches the owner's tracked balances.
   source      SavingsSource?
+  /// Only meaningful when the payer is the account owner, like `source`.
+  /// false = money already withdrawn from savings but not yet paid out, so
+  /// it must not count in vehicle totals, profit shares or debts yet.
+  isSettled   Boolean        @default(false)
   imputedToId String?
 
   expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
@@ -247,11 +255,15 @@ model Debt {
 }
 
 model ManualDebt {
-  debtId      String   @id
+  debtId      String  @id
   description String?
   /// Only set when the authenticated user is the lender (tracks how the money was lent)
   bankAmount  Int?
   cashAmount  Int?
+  /// Only meaningful when the authenticated user is the lender, like
+  /// bankAmount/cashAmount. false = money already withdrawn from savings but
+  /// not yet handed over, so the debt must not count as owed yet.
+  isSettled   Boolean @default(false)
 
   debt Debt @relation(fields: [debtId], references: [id], onDelete: Cascade)
 
@@ -287,6 +299,9 @@ model Repayment {
   date      DateTime
   note      String?
   source    SavingsSource
+  /// Only meaningful on a debt the user lent. false = repayment received but
+  /// not yet deposited: it counts for neither the debt nor savings.
+  isSettled Boolean       @default(false)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
@@ -380,6 +395,8 @@ model MonthlyBudgetSavingsWithdrawal {
   amount    Int
   source    SavingsSource
   date      DateTime
+  /// false = amount set aside but not yet deposited into savings.
+  isSettled Boolean       @default(false)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
@@ -408,6 +425,9 @@ model ManualSavingsEvent {
   amount    Int
   label     String
   date      DateTime
+  /// WITHDRAWAL: false = taken out of savings but not yet spent.
+  /// ADDITION: false = received but not yet deposited into savings.
+  isSettled Boolean             @default(false)
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 

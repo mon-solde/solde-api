@@ -19,6 +19,7 @@ export type RepaymentModel = {
   date: Date;
   note: string | null;
   source: string;
+  isSettled: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -30,6 +31,7 @@ export type ManualDebtRecord = {
   description: string | null;
   bankAmount: number | null;
   cashAmount: number | null;
+  isSettled: boolean;
 };
 
 export type SoldVehicleDebtRecord = {
@@ -206,6 +208,7 @@ export class DebtRepository
       date: Date;
       note?: string;
       source: 'BANK' | 'CASH';
+      isSettled: boolean;
     },
   ): Promise<void> {
     await this.client.repayment.create({
@@ -216,7 +219,22 @@ export class DebtRepository
         date: repayment.date,
         note: repayment.note ?? null,
         source: repayment.source,
+        isSettled: repayment.isSettled,
       },
+    });
+  }
+
+  async markHandedOver(debtId: string): Promise<void> {
+    await this.client.manualDebt.update({
+      where: { debtId },
+      data: { isSettled: true },
+    });
+  }
+
+  async markRepaymentDeposited(repaymentId: string): Promise<void> {
+    await this.client.repayment.update({
+      where: { id: repaymentId },
+      data: { isSettled: true },
     });
   }
 
@@ -244,6 +262,7 @@ export class DebtRepository
     description?: string;
     bankAmount?: number;
     cashAmount?: number;
+    isSettled: boolean;
   }): Promise<void> {
     await this.client.debt.create({
       data: {
@@ -259,6 +278,7 @@ export class DebtRepository
             description: params.description ?? null,
             bankAmount: params.bankAmount ? params.bankAmount : null,
             cashAmount: params.cashAmount ? params.cashAmount : null,
+            isSettled: params.isSettled,
           },
         },
       },
@@ -325,6 +345,7 @@ export class DebtRepository
               date: r.date,
               note: r.note ?? null,
               source: r.source,
+              isSettled: r.isSettled,
             })),
             skipDuplicates: true,
           },

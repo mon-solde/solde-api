@@ -74,12 +74,17 @@ export class CreateDebtService implements ICommandHandler {
         return Err(new InsufficientSavingsError(insufficient));
     }
 
+    // Only a lent debt can still have its money in the pocket — a borrowed
+    // one's money arrives, it never leaves savings.
+    const isSettled = command.role === 'LENT' ? command.isSettled : true;
+
     const debt = DebtEntity.createManual({
       lenderId: command.lenderId,
       borrowerId: command.borrowerId,
       amount: command.amount,
       date: new Date(command.date),
       description: command.description,
+      isSettled,
     });
 
     const role = command.role === 'LENT' ? 'LENDER' : 'BORROWER';
@@ -95,6 +100,7 @@ export class CreateDebtService implements ICommandHandler {
         description: command.description,
         bankAmount,
         cashAmount,
+        isSettled,
       }),
     );
 

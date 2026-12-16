@@ -89,7 +89,9 @@ export class FindVehiclesQueryHandler implements IQueryHandler {
     ]);
 
     const data: VehicleListItem[] = vehicles.map((v) => {
-      const totalExpenses = sumAmounts(v.expenses.flatMap((e) => e.payers));
+      const totalExpenses = sumAmounts(
+        v.expenses.flatMap((e) => e.payers).filter((p) => p.isSettled),
+      );
       const status = v.soldVehicle ? 'SOLD' : 'ACTIVE';
       return {
         id: v.id,

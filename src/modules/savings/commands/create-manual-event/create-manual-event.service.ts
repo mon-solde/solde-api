@@ -17,6 +17,7 @@ export class CreateManualSavingsEventCommand {
   readonly amount: number;
   readonly label: string;
   readonly date: Date;
+  readonly isSettled: boolean;
   constructor(props: CreateManualSavingsEventCommand) {
     Object.assign(this, props);
   }
@@ -39,6 +40,7 @@ export class CreateManualSavingsEventService implements ICommandHandler {
       amount: command.amount,
       label: command.label,
       date: command.date,
+      isSettled: command.isSettled,
     });
     await this.repo.transaction(() => this.repo.insert(entity));
     return Ok(entity.id);

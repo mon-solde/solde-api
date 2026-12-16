@@ -24,6 +24,7 @@ export class ManualSavingsEventMapper
       amount: p.amount,
       label: p.label,
       date: p.date,
+      isSettled: p.isSettled,
     };
   }
 
@@ -35,6 +36,7 @@ export class ManualSavingsEventMapper
       amount: record.amount,
       label: record.label,
       date: new Date(record.date),
+      isSettled: record.isSettled,
     };
     return new ManualSavingsEventEntity({
       id: record.id,

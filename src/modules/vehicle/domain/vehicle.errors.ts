@@ -49,6 +49,23 @@ export class VehicleParticipantMismatchError extends ExceptionBase {
   }
 }
 
+export class VehicleHasUnsettledExpensesError extends ExceptionBase {
+  static readonly message =
+    'Cannot declare the sale while an expense you paid is still unsettled — settle or delete it first';
+  public readonly code = 'VEHICLE.HAS_UNSETTLED_EXPENSES';
+  constructor(cause?: Error, metadata?: unknown) {
+    super(VehicleHasUnsettledExpensesError.message, cause, metadata);
+  }
+}
+
+export class VehicleNotSoldError extends ExceptionBase {
+  static readonly message = 'Vehicle is not sold';
+  public readonly code = 'VEHICLE.NOT_SOLD';
+  constructor(cause?: Error, metadata?: unknown) {
+    super(VehicleNotSoldError.message, cause, metadata);
+  }
+}
+
 export class VehicleCashierNotParticipantError extends ExceptionBase {
   static readonly message = 'Cashier must be a participant of the vehicle';
   public readonly code = 'VEHICLE.CASHIER_NOT_PARTICIPANT';

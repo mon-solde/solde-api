@@ -52,6 +52,7 @@ export class DebtMapper
           amount: record.amount,
           date: new Date(record.date),
           type: DebtType.SOLD_VEHICLE,
+          isSettled: true,
           vehicleId: record.soldVehicleDebt?.soldVehicle.vehicleId,
           vehicleName:
             record.soldVehicleDebt?.soldVehicle.vehicle?.name ?? undefined,
@@ -61,6 +62,7 @@ export class DebtMapper
             date: new Date(r.date),
             note: r.note ?? undefined,
             source: r.source as 'BANK' | 'CASH',
+            isSettled: r.isSettled,
           })),
           overrideStatus: record.overrideStatus as DebtOverrideStatus | null,
         },
@@ -80,6 +82,7 @@ export class DebtMapper
           amount: record.amount,
           date: new Date(record.date),
           type: DebtType.EXPENSE,
+          isSettled: true,
           // Surfaced as the debt's "note" so it isn't left with no visible
           // context — the debt itself carries no free-text field, but the
           // expense it comes from always has a label.
@@ -92,6 +95,7 @@ export class DebtMapper
             date: new Date(r.date),
             note: r.note ?? undefined,
             source: r.source as 'BANK' | 'CASH',
+            isSettled: r.isSettled,
           })),
           overrideStatus: record.overrideStatus as DebtOverrideStatus | null,
         },
@@ -113,12 +117,14 @@ export class DebtMapper
         description: record.manualDebt?.description ?? undefined,
         bankAmount: record.manualDebt?.bankAmount ?? undefined,
         cashAmount: record.manualDebt?.cashAmount ?? undefined,
+        isSettled: record.manualDebt?.isSettled ?? true,
         repayments: (record.repayments ?? []).map((r) => ({
           id: r.id,
           amount: r.amount,
           date: new Date(r.date),
           note: r.note ?? undefined,
           source: r.source as 'BANK' | 'CASH',
+          isSettled: r.isSettled,
         })),
         overrideStatus: record.overrideStatus as DebtOverrideStatus | null,
       },
@@ -143,12 +149,14 @@ export class DebtMapper
     dto.isRepaid = entity.isRepaid;
     dto.isManuallySettled = entity.isManuallySettled;
     dto.isForgiven = entity.isForgiven;
+    dto.isSettled = entity.isSettled;
     dto.repayments = props.repayments.map((r) => ({
       id: r.id,
       amount: r.amount,
       date: r.date,
       note: r.note,
       source: r.source,
+      isSettled: r.isSettled,
     }));
     return dto;
   }

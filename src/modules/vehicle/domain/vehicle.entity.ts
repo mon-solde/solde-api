@@ -10,6 +10,7 @@ import {
 } from './vehicle.types';
 import {
   VehicleParticipantMismatchError,
+  VehicleNotSoldError,
   VehicleProfitShareSumError,
   VehicleSaleReimbursementRequiresOwnerError,
 } from './vehicle.errors';
@@ -111,6 +112,12 @@ export class VehicleEntity extends AggregateRoot<VehicleProps> {
     }
 
     this.props.soldVehicle = sold;
+    return Ok(undefined);
+  }
+
+  markSaleDeposited(): Result<void, VehicleNotSoldError> {
+    if (!this.props.soldVehicle) return Err(new VehicleNotSoldError());
+    this.props.soldVehicle.isSettled = true;
     return Ok(undefined);
   }
 

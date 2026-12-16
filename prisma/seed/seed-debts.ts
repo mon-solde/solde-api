@@ -90,6 +90,7 @@ async function topUpNetBalance(
       description: pick(rng, DESCRIPTIONS),
       bankAmount: amount,
       cashAmount: 0,
+      isSettled: true,
     });
     missing -= amount;
   }
@@ -144,6 +145,7 @@ async function seedManualDebts(
       description: pick(rng, DESCRIPTIONS),
       bankAmount,
       cashAmount,
+      isSettled: true,
     };
 
     const debtId = lent
@@ -208,6 +210,7 @@ async function addRepayments(
       date: repaymentDate.toISOString(),
       source: pick(rng, ['BANK', 'CASH']),
       note: rng() < 0.15 ? 'Repaid in several instalments' : undefined,
+      isSettled: true,
     });
   }
 }

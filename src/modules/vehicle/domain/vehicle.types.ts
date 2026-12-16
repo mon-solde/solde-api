@@ -10,6 +10,9 @@ export interface SoldVehicleProps {
   cashierId: string;
   bankAmount?: number;
   cashAmount?: number;
+  // Only meaningful when the cashier is the vehicle owner. false = sale
+  // proceeds received but not yet deposited into savings.
+  isSettled: boolean;
 }
 
 export interface VehicleProps {

@@ -8,6 +8,7 @@ import { DebtRepositoryPort } from '../../database/debt.repository.port';
 import {
   DebtAccessDeniedError,
   DebtNotFoundError,
+  DebtNotHandedOverError,
   RepaymentSplitInvalidError,
 } from '../../domain/debt.errors';
 import { AddRepaymentCommand } from './add-repayment.command';
@@ -24,7 +25,10 @@ export class AddRepaymentService implements ICommandHandler {
   ): Promise<
     Result<
       AggregateID,
-      DebtNotFoundError | DebtAccessDeniedError | RepaymentSplitInvalidError
+      | DebtNotFoundError
+      | DebtAccessDeniedError
+      | DebtNotHandedOverError
+      | RepaymentSplitInvalidError
     >
   > {
     const found = await this.debtRepo.findOneById(command.debtId);
@@ -33,6 +37,16 @@ export class AddRepaymentService implements ICommandHandler {
     const debt = found.unwrap();
     if (!debt.isOwnedBy(command.requesterId))
       return Err(new DebtAccessDeniedError());
+    // Nothing to repay until the money has actually been handed over.
+    if (!debt.isSettled) return Err(new DebtNotHandedOverError());
+
+    // Only the lender receives money into savings, so only their repayments
+    // can still be sitting in the pocket — a borrower's payout never touches
+    // the savings the engine tracks.
+    const isSettled =
+      debt.getProps().lenderId === command.requesterId
+        ? command.isSettled
+        : true;
     // No cap on the amount: repaying more than what's owed is legitimate
     // (e.g. rounding up, or a lender who won't take the difference back).
     // The front asks for confirmation before sending an overpayment.
@@ -52,6 +66,7 @@ export class AddRepaymentService implements ICommandHandler {
           date: command.date,
           note: command.note,
           source: 'BANK',
+          isSettled,
         });
         await this.debtRepo.addRepayment(command.debtId, {
           id: cashId,
@@ -59,6 +74,7 @@ export class AddRepaymentService implements ICommandHandler {
           date: command.date,
           note: command.note,
           source: 'CASH',
+          isSettled,
         });
       });
       return Ok(bankId);
@@ -73,6 +89,7 @@ export class AddRepaymentService implements ICommandHandler {
         date: command.date,
         note: command.note,
         source,
+        isSettled,
       }),
     );
 

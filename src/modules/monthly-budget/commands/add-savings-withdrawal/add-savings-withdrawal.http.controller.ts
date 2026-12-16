@@ -46,6 +46,7 @@ export class AddSavingsWithdrawalHttpController {
         amount: body.amount,
         destination: body.destination,
         withdrawalDate: new Date(body.withdrawalDate),
+        isSettled: body.isSettled,
       }),
     );
 

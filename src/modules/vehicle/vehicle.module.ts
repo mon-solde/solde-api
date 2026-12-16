@@ -21,6 +21,10 @@ import { UpdateVehicleParticipantsHttpController } from './commands/update-vehic
 import { UpdateVehicleParticipantsService } from './commands/update-vehicle-participants/update-vehicle-participants.service';
 import { DeclareSaleHttpController } from './commands/declare-sale/declare-sale.http.controller';
 import { DeclareSaleService } from './commands/declare-sale/declare-sale.service';
+import { SettleExpenseHttpController } from './commands/settle-expense/settle-expense.http.controller';
+import { SettleExpenseService } from './commands/settle-expense/settle-expense.service';
+import { SettleSaleHttpController } from './commands/settle-sale/settle-sale.http.controller';
+import { SettleSaleService } from './commands/settle-sale/settle-sale.service';
 import { DeleteVehicleHttpController } from './commands/delete-vehicle/delete-vehicle.http.controller';
 import { DeleteVehicleService } from './commands/delete-vehicle/delete-vehicle.service';
 import { FindVehiclesHttpController } from './queries/find-vehicles/find-vehicles.http.controller';
@@ -38,6 +42,8 @@ const httpControllers = [
   DeleteEventHttpController,
   UpdateVehicleParticipantsHttpController,
   DeclareSaleHttpController,
+  SettleExpenseHttpController,
+  SettleSaleHttpController,
   DeleteVehicleHttpController,
   FindVehiclesHttpController,
   GetVehicleDetailHttpController,
@@ -53,6 +59,8 @@ const commandHandlers: Provider[] = [
   DeleteEventService,
   UpdateVehicleParticipantsService,
   DeclareSaleService,
+  SettleExpenseService,
+  SettleSaleService,
   DeleteVehicleService,
 ];
 

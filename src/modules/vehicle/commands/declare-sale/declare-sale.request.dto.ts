@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDateString,
   IsInt,
   IsNotEmpty,
@@ -36,4 +37,14 @@ export class DeclareSaleRequestDto {
   @IsInt()
   @Min(0)
   readonly cashAmount?: number;
+
+  // Only meaningful when cashierId is the account owner — forced to true
+  // otherwise, see declare-sale.service.ts.
+  @ApiProperty({
+    example: true,
+    description:
+      'false = sale proceeds received but not yet deposited into savings',
+  })
+  @IsBoolean()
+  readonly isSettled: boolean;
 }

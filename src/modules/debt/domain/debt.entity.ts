@@ -30,6 +30,7 @@ export class DebtEntity extends AggregateRoot<DebtProps> {
     const props: DebtProps = {
       ...create,
       type: DebtType.SOLD_VEHICLE,
+      isSettled: true,
       repayments: [],
       overrideStatus: null,
     };
@@ -41,6 +42,7 @@ export class DebtEntity extends AggregateRoot<DebtProps> {
     const props: DebtProps = {
       ...create,
       type: DebtType.EXPENSE,
+      isSettled: true,
       repayments: [],
       overrideStatus: null,
     };
@@ -51,17 +53,21 @@ export class DebtEntity extends AggregateRoot<DebtProps> {
     return this.props.type;
   }
 
+  get isSettled(): boolean {
+    return this.props.isSettled;
+  }
+
   addRepayment(props: Omit<RepaymentProps, 'id'>): RepaymentProps {
     const repayment: RepaymentProps = { id: randomUUID(), ...props };
     this.props.repayments.push(repayment);
     return repayment;
   }
 
+  // A repayment not deposited yet counts for nothing until it is.
   get totalRepaid(): number {
-    const total = this.props.repayments.reduce(
-      (sum, r) => sum.add(eur(r.amount)),
-      eur(0),
-    );
+    const total = this.props.repayments
+      .filter((r) => r.isSettled)
+      .reduce((sum, r) => sum.add(eur(r.amount)), eur(0));
     return toCents(total);
   }
 

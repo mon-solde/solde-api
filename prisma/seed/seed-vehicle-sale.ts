@@ -20,5 +20,6 @@ export async function seedVehicleSale(
     cashierId: ownerId,
     bankAmount: salePrice,
     cashAmount: 0,
+    isSettled: true,
   });
 }

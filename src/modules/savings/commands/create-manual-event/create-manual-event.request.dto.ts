@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -30,4 +31,11 @@ export class CreateManualSavingsEventRequestDto {
   @ApiProperty()
   @IsDateString()
   date: string;
+
+  @ApiProperty({
+    description:
+      'WITHDRAWAL: false = taken out but not yet spent. ADDITION: false = received but not yet deposited into savings.',
+  })
+  @IsBoolean()
+  isSettled: boolean;
 }

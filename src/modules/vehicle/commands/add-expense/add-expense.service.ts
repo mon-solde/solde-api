@@ -69,7 +69,17 @@ export class AddExpenseService implements ICommandHandler {
     const payers = command.payers.map((p) => ({
       ...p,
       source: p.payerId === vehicle.ownerId ? p.source : undefined,
+      // Same reasoning for the settled flag: a contact's payment can't be
+      // "still in the owner's pocket".
+      isSettled: p.payerId === vehicle.ownerId ? p.isSettled : true,
     }));
+
+    // The debt behind a delegated payment only exists once the money has
+    // really left — an owner's unsettled payment gets its debt later, when
+    // it's settled (see SettleExpenseService).
+    const debtPayers = payers.filter(
+      (p) => p.imputedToId && p.imputedToId !== p.payerId && p.isSettled,
+    );
 
     // Wrapped so a failure creating the delegation debts rolls back the
     // expense too — the two must never exist independently of each other.
@@ -82,11 +92,11 @@ export class AddExpenseService implements ICommandHandler {
         payers,
       });
 
-      if (delegatedPayers.length > 0) {
+      if (debtPayers.length > 0) {
         await this.commandBus.execute(
           new CreateExpenseDebtsCommand({
             expenseId,
-            debts: delegatedPayers.map((p) => {
+            debts: debtPayers.map((p) => {
               // Payer is owed (lender), the person it's imputed to owes
               // (borrower) — whichever of the two is the owner decides the
               // role.

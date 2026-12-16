@@ -8,6 +8,7 @@ export class DeclareSaleCommand extends Command {
   readonly cashierId: string;
   readonly bankAmount?: number;
   readonly cashAmount?: number;
+  readonly isSettled: boolean;
 
   constructor(props: CommandProps<DeclareSaleCommand>) {
     super(props);
@@ -18,5 +19,6 @@ export class DeclareSaleCommand extends Command {
     this.cashierId = props.cashierId;
     this.bankAmount = props.bankAmount;
     this.cashAmount = props.cashAmount;
+    this.isSettled = props.isSettled;
   }
 }

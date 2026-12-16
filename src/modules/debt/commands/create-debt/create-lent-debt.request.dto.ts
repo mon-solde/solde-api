@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsString,
   IsInt,
   IsDateString,
@@ -41,4 +42,12 @@ export class CreateLentDebtRequestDto {
   @IsInt()
   @Min(0)
   readonly cashAmount: number;
+
+  @ApiProperty({
+    example: true,
+    description:
+      'false = money already withdrawn from savings but not yet handed over',
+  })
+  @IsBoolean()
+  readonly isSettled: boolean;
 }

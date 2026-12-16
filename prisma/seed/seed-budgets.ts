@@ -127,6 +127,7 @@ async function seedMonth(
       withdrawalDate: capAtYesterday(
         new Date(year, month - 1, randomInt(rng, 5, 25)),
       ).toISOString(),
+      isSettled: true,
     });
   }
 }

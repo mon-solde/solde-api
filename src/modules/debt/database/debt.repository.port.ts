@@ -49,8 +49,11 @@ export interface DebtRepositoryPort extends RepositoryPort<DebtEntity> {
       date: Date;
       note?: string;
       source: 'BANK' | 'CASH';
+      isSettled: boolean;
     },
   ): Promise<void>;
+  markHandedOver(debtId: string): Promise<void>;
+  markRepaymentDeposited(repaymentId: string): Promise<void>;
   deleteRepayment(repaymentId: string): Promise<void>;
   findRepayment(
     debtId: string,
@@ -66,6 +69,7 @@ export interface DebtRepositoryPort extends RepositoryPort<DebtEntity> {
     description?: string;
     bankAmount?: number;
     cashAmount?: number;
+    isSettled: boolean;
   }): Promise<void>;
   insertSoldVehicleDebts(
     soldVehicleId: string,

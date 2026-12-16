@@ -5,6 +5,9 @@ export interface ExpensePayerProps {
   amount: number;
   // Only meaningful when payerId is the vehicle owner — see add-expense.service.ts.
   source?: 'BANK' | 'CASH';
+  // Only meaningful when payerId is the vehicle owner — false = money
+  // withdrawn from savings but not yet paid out. See add-expense.service.ts.
+  isSettled: boolean;
   imputedToId?: string;
 }
 

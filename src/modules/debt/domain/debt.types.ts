@@ -19,6 +19,10 @@ export interface RepaymentProps {
   date: Date;
   note?: string;
   source: 'BANK' | 'CASH';
+  // Only meaningful on a debt the user lent. false = repayment received but
+  // not yet deposited: it counts for nothing, neither for the debt nor for
+  // savings, until it is.
+  isSettled: boolean;
 }
 
 export interface DebtProps {
@@ -33,6 +37,10 @@ export interface DebtProps {
   description?: string;
   bankAmount?: number;
   cashAmount?: number;
+  // Manual debt the user lent only (true everywhere else). false = money
+  // already withdrawn from savings but not yet handed over, so the debt
+  // doesn't count as owed yet and can't be repaid.
+  isSettled: boolean;
   // Sold vehicle debt only
   vehicleId?: string;
   vehicleName?: string;
@@ -48,6 +56,7 @@ export interface CreateManualDebtProps {
   description?: string;
   bankAmount?: number;
   cashAmount?: number;
+  isSettled: boolean;
 }
 
 export interface CreateSoldVehicleDebtProps {

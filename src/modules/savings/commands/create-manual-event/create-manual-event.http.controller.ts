@@ -29,6 +29,7 @@ export class CreateManualSavingsEventHttpController {
         amount: body.amount,
         label: body.label,
         date: new Date(body.date),
+        isSettled: body.isSettled,
       }),
     );
     return new IdResponse(result.unwrap());

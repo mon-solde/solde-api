@@ -18,6 +18,16 @@ export class DebtAccessDeniedError extends ExceptionBase {
   }
 }
 
+export class DebtNotHandedOverError extends ExceptionBase {
+  static readonly message =
+    'Cannot repay a debt whose money has not been handed over yet';
+  readonly code = 'DEBT.NOT_HANDED_OVER';
+
+  constructor(cause?: Error) {
+    super(DebtNotHandedOverError.message, cause);
+  }
+}
+
 export class RepaymentNotFoundError extends ExceptionBase {
   static readonly message = 'Repayment not found';
   readonly code = 'DEBT.REPAYMENT_NOT_FOUND';

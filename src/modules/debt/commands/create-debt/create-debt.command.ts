@@ -7,6 +7,9 @@ export class CreateDebtCommand {
   readonly description?: string;
   readonly bankAmount?: number;
   readonly cashAmount?: number;
+  // Only meaningful for a LENT debt — always true for a borrowed one, whose
+  // money arrives rather than leaving savings.
+  readonly isSettled: boolean;
 
   constructor(props: CreateDebtCommand) {
     Object.assign(this, props);

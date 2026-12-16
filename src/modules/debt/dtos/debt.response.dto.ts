@@ -9,6 +9,11 @@ export class RepaymentResponseDto {
   @ApiProperty() date: Date;
   @ApiProperty({ required: false }) note?: string;
   @ApiProperty({ enum: ['BANK', 'CASH'] }) source: string;
+  @ApiProperty({
+    description:
+      'false = repayment received but not yet deposited into savings',
+  })
+  isSettled: boolean;
 }
 
 export class DebtResponseDto extends ResponseBase {
@@ -28,6 +33,11 @@ export class DebtResponseDto extends ResponseBase {
   @ApiProperty() isRepaid: boolean;
   @ApiProperty() isManuallySettled: boolean;
   @ApiProperty() isForgiven: boolean;
+  @ApiProperty({
+    description:
+      'false = money withdrawn from savings but not yet handed over (lent manual debts only)',
+  })
+  isSettled: boolean;
   @ApiProperty({ type: [RepaymentResponseDto] })
   repayments: RepaymentResponseDto[];
 }

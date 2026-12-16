@@ -19,6 +19,9 @@ export interface SavingsHistoryItem {
   amount: number;
   details: SavingsEntryDetails;
   date: Date;
+  // WITHDRAWAL: false = taken out of savings but not yet spent.
+  // ADDITION: false = received but not yet deposited into savings.
+  isSettled: boolean;
   // Same-day entries (e.g. a loan and its same-day repayment) can't be
   // ordered by `date` alone, since it only carries day precision — this
   // breaks the tie with the record's real creation instant, so a repayment
@@ -31,6 +34,9 @@ export interface SavingsBalances {
   bank: number;
   cash: number;
   total: number;
+  // Money physically on the user right now: taken out of savings and not yet
+  // spent, plus received and not yet deposited. Never part of bank/cash.
+  inPocket: number;
 }
 
 // Pulled out of getBalances so callers that already have a history array
@@ -41,12 +47,22 @@ export function computeBalances(
 ): SavingsBalances {
   let bank = 0;
   let cash = 0;
+  let inPocket = 0;
   for (const item of history) {
+    // A withdrawal leaves savings the moment it's taken out: until it's
+    // handed over, it's money in the pocket. An addition only lands in savings
+    // once deposited; until then it's in the pocket too.
+    if (item.kind === 'ADDITION' && !item.isSettled) {
+      inPocket += item.amount;
+      continue;
+    }
+    if (item.kind === 'WITHDRAWAL' && !item.isSettled) inPocket += item.amount;
+
     const sign = item.kind === 'ADDITION' ? 1 : -1;
     if (item.source === 'BANK') bank += sign * item.amount;
     else cash += sign * item.amount;
   }
-  return { bank, cash, total: bank + cash };
+  return { bank, cash, total: bank + cash, inPocket };
 }
 
 // Cette page répond à une seule question : combien d'argent qui
@@ -125,7 +141,9 @@ export class SavingsEngine {
           date: true,
           createdAt: true,
           contact: { select: { user: { select: { firstName: true } } } },
-          manualDebt: { select: { bankAmount: true, cashAmount: true } },
+          manualDebt: {
+            select: { bankAmount: true, cashAmount: true, isSettled: true },
+          },
         },
       }),
       this.prisma.repayment.findMany({
@@ -135,6 +153,7 @@ export class SavingsEngine {
           amount: true,
           source: true,
           note: true,
+          isSettled: true,
           date: true,
           createdAt: true,
           debt: {
@@ -158,6 +177,7 @@ export class SavingsEngine {
           id: true,
           amount: true,
           source: true,
+          isSettled: true,
           date: true,
           createdAt: true,
           budget: { select: { month: true, year: true } },
@@ -171,6 +191,7 @@ export class SavingsEngine {
           source: true,
           amount: true,
           label: true,
+          isSettled: true,
           date: true,
           createdAt: true,
         },
@@ -180,6 +201,7 @@ export class SavingsEngine {
         select: {
           amount: true,
           source: true,
+          isSettled: true,
           expense: {
             select: {
               label: true,
@@ -207,6 +229,7 @@ export class SavingsEngine {
               salePrice: true,
               bankAmount: true,
               cashAmount: true,
+              isSettled: true,
               createdAt: true,
             },
           },
@@ -214,7 +237,12 @@ export class SavingsEngine {
           expenses: {
             select: {
               payers: {
-                select: { payerId: true, imputedToId: true, amount: true },
+                select: {
+                  payerId: true,
+                  imputedToId: true,
+                  amount: true,
+                  isSettled: true,
+                },
               },
             },
           },
@@ -231,6 +259,7 @@ export class SavingsEngine {
       };
       const bankAmount = debt.manualDebt?.bankAmount ?? 0;
       const cashAmount = debt.manualDebt?.cashAmount ?? 0;
+      const isSettled = debt.manualDebt?.isSettled ?? true;
       if (bankAmount > 0)
         items.push({
           id: `${debt.id}-bank`,
@@ -238,6 +267,7 @@ export class SavingsEngine {
           source: 'BANK',
           amount: bankAmount,
           details,
+          isSettled,
           date: debt.date,
           createdAt: debt.createdAt,
         });
@@ -248,6 +278,7 @@ export class SavingsEngine {
           source: 'CASH',
           amount: cashAmount,
           details,
+          isSettled,
           date: debt.date,
           createdAt: debt.createdAt,
         });
@@ -266,6 +297,7 @@ export class SavingsEngine {
         amount: r.amount,
         details,
         note: r.note ?? undefined,
+        isSettled: r.isSettled,
         date: r.date,
         createdAt: r.createdAt,
       });
@@ -282,6 +314,7 @@ export class SavingsEngine {
           year: w.budget.year,
           month: w.budget.month,
         },
+        isSettled: w.isSettled,
         date: w.date,
         createdAt: w.createdAt,
       });
@@ -294,6 +327,7 @@ export class SavingsEngine {
         source: m.source as SavingsSource,
         amount: m.amount,
         details: { type: 'MANUAL', label: m.label },
+        isSettled: m.isSettled,
         date: m.date,
         createdAt: m.createdAt,
       });
@@ -312,6 +346,7 @@ export class SavingsEngine {
           expenseLabel: payer.expense.label,
           vehicleName: payer.expense.vehicle.name,
         },
+        isSettled: payer.isSettled,
         date: payer.expense.date,
         createdAt: payer.expense.createdAt,
       });
@@ -330,7 +365,11 @@ export class SavingsEngine {
       // own share (mise + their part of the profit/deficit) is genuinely
       // theirs to add to savings, computed with the exact same rule used for
       // that settlement.
-      const payments = vehicle.expenses.flatMap((e) => e.payers);
+      // An unsettled payment hasn't actually been paid out yet, so it isn't
+      // part of what anyone invested — same rule as the vehicle's own totals.
+      const payments = vehicle.expenses
+        .flatMap((e) => e.payers)
+        .filter((p) => p.isSettled);
       const totalExpensesAmount = sumAmounts(payments);
       const profit = salePrice - totalExpensesAmount;
       const investedByUser = computeInvestedByResponsibleParty(payments);
@@ -362,6 +401,7 @@ export class SavingsEngine {
         source: ownerSource,
         amount: ownerShareAmount,
         details: { type: 'VEHICLE_SALE', vehicleName: vehicle.name },
+        isSettled: vehicle.soldVehicle.isSettled,
         date: vehicle.soldVehicle.soldAt,
         createdAt: vehicle.soldVehicle.createdAt,
       });

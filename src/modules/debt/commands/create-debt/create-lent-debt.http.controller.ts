@@ -48,6 +48,7 @@ export class CreateLentDebtHttpController {
       description: body.description,
       bankAmount: body.bankAmount,
       cashAmount: body.cashAmount,
+      isSettled: body.isSettled,
     });
 
     const result: Result<

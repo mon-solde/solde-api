@@ -13,5 +13,9 @@ export class ManualSavingsEventEntity extends AggregateRoot<ManualSavingsEventPr
     return this.props.userId === userId;
   }
 
+  settle(): void {
+    this.props.isSettled = true;
+  }
+
   validate(): void {}
 }

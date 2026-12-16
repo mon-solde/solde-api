@@ -16,6 +16,14 @@ export class MonthlyBudgetAccessDeniedError extends ExceptionBase {
   }
 }
 
+export class SavingsWithdrawalNotFoundError extends ExceptionBase {
+  static readonly message = 'Savings withdrawal not found';
+  readonly code = 'MONTHLY_BUDGET.SAVINGS_WITHDRAWAL_NOT_FOUND';
+  constructor(cause?: Error) {
+    super(SavingsWithdrawalNotFoundError.message, cause);
+  }
+}
+
 export class MonthlyBudgetAlreadyExistsError extends ExceptionBase {
   static readonly message = 'A budget already exists for this month';
   readonly code = 'MONTHLY_BUDGET.ALREADY_EXISTS';

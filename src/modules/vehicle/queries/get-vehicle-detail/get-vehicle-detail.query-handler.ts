@@ -50,6 +50,7 @@ export type ExpensePayerDetail = {
   lastName: string | null;
   amount: number;
   source: 'BANK' | 'CASH' | null;
+  isSettled: boolean;
   imputedToId: string | null;
   imputedToFirstName: string | null;
   imputedToLastName: string | null;
@@ -90,7 +91,11 @@ export type VehicleDetail = {
     salePrice: number;
     soldAt: Date;
     cashierId: string;
+    isSettled: boolean;
   } | null;
+  // Payments the owner has withdrawn but not yet paid out — left out of
+  // every figure in financialSummary until they're settled.
+  unsettledPayments: { count: number; amount: number };
   financialSummary: FinancialSummary;
 };
 
@@ -171,6 +176,7 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
         lastName: p.payer.lastName,
         amount: p.amount,
         source: p.source ?? null,
+        isSettled: p.isSettled,
         imputedToId: p.imputedToId ?? null,
         imputedToFirstName: p.imputedTo?.firstName ?? null,
         imputedToLastName: p.imputedTo?.lastName ?? null,
@@ -187,12 +193,15 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
     // totals above — summing already-rounded per-expense totals would
     // reintroduce the same order-dependent floating point risk sumAmounts
     // exists to avoid.
-    const totalExpenses = sumAmounts(vehicle.expenses.flatMap((e) => e.payers));
+    // Only settled payments count: money still in the owner's pocket hasn't
+    // been paid out yet, so it isn't a cost (nor anyone's investment).
+    const allPayments = vehicle.expenses.flatMap((e) => e.payers);
+    const settledPayments = allPayments.filter((p) => p.isSettled);
+    const unsettledPayments = allPayments.filter((p) => !p.isSettled);
+    const totalExpenses = sumAmounts(settledPayments);
     const purchasePrice = vehicle.purchasePrice;
 
-    const investedByUser = computeInvestedByResponsibleParty(
-      vehicle.expenses.flatMap((e) => e.payers),
-    );
+    const investedByUser = computeInvestedByResponsibleParty(settledPayments);
 
     let profit: number | null = null;
     let cashierId: string | null = null;
@@ -257,8 +266,13 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
             salePrice: vehicle.soldVehicle.salePrice,
             soldAt: vehicle.soldVehicle.soldAt,
             cashierId: vehicle.soldVehicle.cashierId,
+            isSettled: vehicle.soldVehicle.isSettled,
           }
         : null,
+      unsettledPayments: {
+        count: unsettledPayments.length,
+        amount: sumAmounts(unsettledPayments),
+      },
       financialSummary: {
         totalExpenses,
         profit,

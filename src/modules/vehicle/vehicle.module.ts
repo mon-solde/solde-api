@@ -31,6 +31,18 @@ import { FindVehiclesHttpController } from './queries/find-vehicles/find-vehicle
 import { FindVehiclesQueryHandler } from './queries/find-vehicles/find-vehicles.query-handler';
 import { GetVehicleDetailHttpController } from './queries/get-vehicle-detail/get-vehicle-detail.http.controller';
 import { GetVehicleDetailQueryHandler } from './queries/get-vehicle-detail/get-vehicle-detail.query-handler';
+import { AddTaskHttpController } from './commands/add-task/add-task.http.controller';
+import { AddTaskService } from './commands/add-task/add-task.service';
+import { UpdateTaskHttpController } from './commands/update-task/update-task.http.controller';
+import { UpdateTaskService } from './commands/update-task/update-task.service';
+import { DeleteTaskHttpController } from './commands/delete-task/delete-task.http.controller';
+import { DeleteTaskService } from './commands/delete-task/delete-task.service';
+import { CompleteTaskHttpController } from './commands/complete-task/complete-task.http.controller';
+import { CompleteTaskService } from './commands/complete-task/complete-task.service';
+import { ReopenTaskHttpController } from './commands/reopen-task/reopen-task.http.controller';
+import { ReopenTaskService } from './commands/reopen-task/reopen-task.service';
+import { FindTasksHttpController } from './queries/find-tasks/find-tasks.http.controller';
+import { FindTasksQueryHandler } from './queries/find-tasks/find-tasks.query-handler';
 
 const httpControllers = [
   CreateVehicleHttpController,
@@ -46,6 +58,12 @@ const httpControllers = [
   SettleSaleHttpController,
   DeleteVehicleHttpController,
   FindVehiclesHttpController,
+  AddTaskHttpController,
+  UpdateTaskHttpController,
+  DeleteTaskHttpController,
+  CompleteTaskHttpController,
+  ReopenTaskHttpController,
+  FindTasksHttpController,
   GetVehicleDetailHttpController,
 ];
 
@@ -62,11 +80,17 @@ const commandHandlers: Provider[] = [
   SettleExpenseService,
   SettleSaleService,
   DeleteVehicleService,
+  AddTaskService,
+  UpdateTaskService,
+  DeleteTaskService,
+  CompleteTaskService,
+  ReopenTaskService,
 ];
 
 const queryHandlers: Provider[] = [
   FindVehiclesQueryHandler,
   GetVehicleDetailQueryHandler,
+  FindTasksQueryHandler,
 ];
 
 const mappers: Provider[] = [VehicleMapper];

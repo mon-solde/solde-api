@@ -37,6 +37,16 @@ export interface UpdateVehicleEventParams {
   note: string;
 }
 
+export interface InsertTaskParams {
+  id: string;
+  vehicleId: string;
+  label: string;
+}
+
+export interface UpdateTaskParams {
+  label: string;
+}
+
 export interface VehicleRepositoryPort extends RepositoryPort<VehicleEntity> {
   save(entity: VehicleEntity): Promise<void>;
   insertExpense(params: InsertExpenseParams): Promise<void>;
@@ -80,6 +90,35 @@ export interface VehicleRepositoryPort extends RepositoryPort<VehicleEntity> {
     data: UpdateVehicleEventParams,
   ): Promise<boolean>;
   deleteVehicleEvent(vehicleId: string, eventId: string): Promise<boolean>;
+  insertTask(params: InsertTaskParams): Promise<void>;
+  // The methods below return false when the task doesn't belong to this
+  // vehicle.
+  updateTask(
+    vehicleId: string,
+    taskId: string,
+    data: UpdateTaskParams,
+  ): Promise<boolean>;
+  deleteTask(vehicleId: string, taskId: string): Promise<boolean>;
+  // Ticking an already done task changes nothing: its date and its expense
+  // are kept.
+  completeTask(
+    vehicleId: string,
+    taskId: string,
+    doneAt: Date,
+  ): Promise<boolean>;
+  // Also forgets the linked expense, which only exists on a done task.
+  reopenTask(vehicleId: string, taskId: string): Promise<boolean>;
+  // Only the tasks that belong to this vehicle are returned.
+  findTasks(
+    vehicleId: string,
+    taskIds: string[],
+  ): Promise<Array<{ id: string; expenseId: string | null }>>;
+  // Ticks the tasks still to do; a done one keeps its date.
+  linkTasksToExpense(
+    taskIds: string[],
+    expenseId: string,
+    doneAt: Date,
+  ): Promise<void>;
   updateParticipantShares(
     vehicleId: string,
     participants: Array<{ contactId: string; profitShare: number }>,

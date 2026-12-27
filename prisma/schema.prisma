@@ -102,6 +102,7 @@ model Vehicle {
   expenses      Expense[]
   vehicleEvents VehicleEvent[]
   soldVehicle   SoldVehicle?
+  tasks         VehicleTask[]
 
   @@map("vehicles")
 }
@@ -157,9 +158,10 @@ model Expense {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vehicle      Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  payers       ExpensePayer[]
-  expenseDebts ExpenseDebt[]
+  vehicle         Vehicle                 @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  payers          ExpensePayer[]
+  expenseDebts    ExpenseDebt[]
+  taskCompletions VehicleTaskCompletion[]
 
   @@map("expenses")
 }
@@ -180,6 +182,34 @@ model VehicleEvent {
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@map("vehicle_events")
+}
+
+model VehicleTask {
+  id        String   @id
+  vehicleId String
+  label     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicle    Vehicle                @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  completion VehicleTaskCompletion?
+
+  @@index([vehicleId])
+  @@map("vehicle_tasks")
+}
+
+/// A task is done when this row exists — there is no status flag to keep in
+/// sync, and an expense can only be linked to a done task.
+model VehicleTaskCompletion {
+  taskId    String   @id
+  doneAt    DateTime
+  expenseId String?
+
+  task    VehicleTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  expense Expense?    @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([expenseId])
+  @@map("vehicle_task_completions")
 }
 
 model ExpensePayer {
@@ -226,20 +256,20 @@ enum DebtOverrideStatus {
 }
 
 model Debt {
-  id        String   @id
-  ownerId   String
-  contactId String
-  role      DebtRole
-  amount    Int
-  date      DateTime
-  type      DebtType
+  id             String              @id
+  ownerId        String
+  contactId      String
+  role           DebtRole
+  amount         Int
+  date           DateTime
+  type           DebtType
   /// Explicit override of the otherwise fully-computed repaid status — null
   /// means no override (isRepaid/isForgiven stay derived from
   /// totalRepaid/amount). A single nullable column so the two overrides can
   /// never both apply at once; see DebtEntity.isRepaid/isForgiven.
   overrideStatus DebtOverrideStatus?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   owner   Account @relation(fields: [ownerId], references: [userId], onDelete: Cascade)
   /// No onDelete: Cascade on purpose — the default Restrict blocks deleting a

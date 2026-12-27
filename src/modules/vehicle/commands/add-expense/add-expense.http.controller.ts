@@ -22,6 +22,8 @@ import {
   VehicleAccessDeniedError,
   VehicleAlreadySoldError,
   VehicleNotFoundError,
+  VehicleTaskAlreadyLinkedError,
+  VehicleTaskNotFoundError,
 } from '@modules/vehicle/domain/vehicle.errors';
 import { AddExpenseCommand } from './add-expense.command';
 import { AddExpenseRequestDto } from './add-expense.request.dto';
@@ -50,6 +52,7 @@ export class AddExpenseHttpController {
       label: body.label,
       date: new Date(body.date),
       payers: body.payers,
+      taskIds: body.taskIds,
     });
 
     const result: Result<
@@ -59,17 +62,23 @@ export class AddExpenseHttpController {
       | VehicleAlreadySoldError
       | ExpenseImputationRequiresOwnerError
       | ExpenseSourceRequiredForOwnerError
+      | VehicleTaskNotFoundError
+      | VehicleTaskAlreadyLinkedError
     > = await this.commandBus.execute(command);
 
     return match(result, {
       Ok: (id: string) => new IdResponse(id),
       Err: (error) => {
-        if (error instanceof VehicleNotFoundError)
+        if (
+          error instanceof VehicleNotFoundError ||
+          error instanceof VehicleTaskNotFoundError
+        )
           throw new NotFoundException(error.message);
         if (error instanceof VehicleAccessDeniedError)
           throw new ForbiddenException(error.message);
         if (
           error instanceof VehicleAlreadySoldError ||
+          error instanceof VehicleTaskAlreadyLinkedError ||
           error instanceof ExpenseImputationRequiresOwnerError ||
           error instanceof ExpenseSourceRequiredForOwnerError
         )

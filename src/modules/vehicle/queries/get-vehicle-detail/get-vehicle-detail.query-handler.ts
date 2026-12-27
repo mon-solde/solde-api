@@ -63,12 +63,23 @@ export type ExpenseDetail = {
   createdAt: Date;
   totalAmount: number;
   payers: ExpensePayerDetail[];
+  // What this expense paid for, if it came from the to-do list.
+  tasks: Array<{ id: string; label: string }>;
 };
 
 export type VehicleEventDetail = {
   id: string;
   note: string;
   createdAt: Date;
+};
+
+export type VehicleTaskDetail = {
+  id: string;
+  label: string;
+  createdAt: Date;
+  // null = still to do
+  doneAt: Date | null;
+  expenseId: string | null;
 };
 
 export type VehicleDetail = {
@@ -87,6 +98,7 @@ export type VehicleDetail = {
   }>;
   expenses: ExpenseDetail[];
   events: VehicleEventDetail[];
+  tasks: VehicleTaskDetail[];
   soldVehicle: {
     salePrice: number;
     soldAt: Date;
@@ -155,6 +167,10 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
         vehicleEvents: {
           orderBy: { createdAt: 'desc' },
         },
+        tasks: {
+          include: { completion: true },
+          orderBy: { createdAt: 'asc' },
+        },
         soldVehicle: true,
       },
     });
@@ -170,6 +186,9 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
       date: e.date,
       createdAt: e.createdAt,
       totalAmount: sumAmounts(e.payers),
+      tasks: vehicle.tasks
+        .filter((t) => t.completion?.expenseId === e.id)
+        .map((t) => ({ id: t.id, label: t.label })),
       payers: e.payers.map((p) => ({
         payerId: p.payerId,
         firstName: p.payer.firstName,
@@ -187,6 +206,14 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
       id: e.id,
       note: e.note,
       createdAt: e.createdAt,
+    }));
+
+    const tasks: VehicleTaskDetail[] = vehicle.tasks.map((t) => ({
+      id: t.id,
+      label: t.label,
+      createdAt: t.createdAt,
+      doneAt: t.completion?.doneAt ?? null,
+      expenseId: t.completion?.expenseId ?? null,
     }));
 
     // Summed from the flat list of payments, not from the per-expense
@@ -261,6 +288,7 @@ export class GetVehicleDetailQueryHandler implements IQueryHandler {
       })),
       expenses,
       events,
+      tasks,
       soldVehicle: vehicle.soldVehicle
         ? {
             salePrice: vehicle.soldVehicle.salePrice,

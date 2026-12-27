@@ -17,6 +17,7 @@ export class AddExpenseCommand extends Command {
   readonly label: string;
   readonly date: Date;
   readonly payers: ExpensePayerProps[];
+  readonly taskIds?: string[];
 
   constructor(props: CommandProps<AddExpenseCommand>) {
     super(props);
@@ -25,5 +26,6 @@ export class AddExpenseCommand extends Command {
     this.label = props.label;
     this.date = props.date;
     this.payers = props.payers;
+    this.taskIds = props.taskIds;
   }
 }

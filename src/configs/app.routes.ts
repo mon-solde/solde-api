@@ -28,6 +28,11 @@ export const routesV1 = {
     expensePayment: `${vehiclesRoot}/:vehicleId/expenses/:expenseId/payment`,
     events: `${vehiclesRoot}/:vehicleId/events`,
     eventById: `${vehiclesRoot}/:vehicleId/events/:eventId`,
+    tasks: `${vehiclesRoot}/:vehicleId/tasks`,
+    taskById: `${vehiclesRoot}/:vehicleId/tasks/:taskId`,
+    taskCompletion: `${vehiclesRoot}/:vehicleId/tasks/:taskId/completion`,
+    // Not under `vehicles/`, where it would be read as a vehicle id.
+    allTasks: 'vehicle-tasks',
     participants: `${vehiclesRoot}/:vehicleId/participants`,
     sale: `${vehiclesRoot}/:vehicleId/sale`,
     saleDeposit: `${vehiclesRoot}/:vehicleId/sale/deposit`,

@@ -9,8 +9,10 @@ import { VehicleEntity } from '../domain/vehicle.entity';
 import { VehicleMapper } from '../vehicle.mapper';
 import {
   InsertExpenseParams,
+  InsertTaskParams,
   InsertVehicleEventParams,
   UpdateExpenseParams,
+  UpdateTaskParams,
   UpdateVehicleEventParams,
   VehicleRepositoryPort,
 } from './vehicle.repository.port';
@@ -289,6 +291,80 @@ export class VehicleRepository
     if (!event) return false;
     await this.client.vehicleEvent.delete({ where: { id: eventId } });
     return true;
+  }
+
+  async insertTask(params: InsertTaskParams): Promise<void> {
+    await this.client.vehicleTask.create({ data: params });
+  }
+
+  async updateTask(
+    vehicleId: string,
+    taskId: string,
+    data: UpdateTaskParams,
+  ): Promise<boolean> {
+    const { count } = await this.client.vehicleTask.updateMany({
+      where: { id: taskId, vehicleId },
+      data,
+    });
+    return count > 0;
+  }
+
+  async deleteTask(vehicleId: string, taskId: string): Promise<boolean> {
+    const { count } = await this.client.vehicleTask.deleteMany({
+      where: { id: taskId, vehicleId },
+    });
+    return count > 0;
+  }
+
+  async completeTask(
+    vehicleId: string,
+    taskId: string,
+    doneAt: Date,
+  ): Promise<boolean> {
+    if ((await this.findTasks(vehicleId, [taskId])).length === 0) return false;
+    await this.client.vehicleTaskCompletion.upsert({
+      where: { taskId },
+      create: { taskId, doneAt },
+      update: {},
+    });
+    return true;
+  }
+
+  async reopenTask(vehicleId: string, taskId: string): Promise<boolean> {
+    if ((await this.findTasks(vehicleId, [taskId])).length === 0) return false;
+    await this.client.vehicleTaskCompletion.deleteMany({ where: { taskId } });
+    return true;
+  }
+
+  async findTasks(
+    vehicleId: string,
+    taskIds: string[],
+  ): Promise<Array<{ id: string; expenseId: string | null }>> {
+    const tasks = await this.client.vehicleTask.findMany({
+      where: { id: { in: taskIds }, vehicleId },
+      select: { id: true, completion: { select: { expenseId: true } } },
+    });
+    return tasks.map(
+      (t: { id: string; completion: { expenseId: string | null } | null }) => ({
+        id: t.id,
+        expenseId: t.completion?.expenseId ?? null,
+      }),
+    );
+  }
+
+  async linkTasksToExpense(
+    taskIds: string[],
+    expenseId: string,
+    doneAt: Date,
+  ): Promise<void> {
+    // Sequential: a transaction client runs on a single connection.
+    for (const taskId of taskIds) {
+      await this.client.vehicleTaskCompletion.upsert({
+        where: { taskId },
+        create: { taskId, doneAt, expenseId },
+        update: { expenseId },
+      });
+    }
   }
 
   async updateParticipantShares(

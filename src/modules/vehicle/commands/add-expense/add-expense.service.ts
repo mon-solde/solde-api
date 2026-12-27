@@ -10,6 +10,8 @@ import {
   VehicleAccessDeniedError,
   VehicleAlreadySoldError,
   VehicleNotFoundError,
+  VehicleTaskAlreadyLinkedError,
+  VehicleTaskNotFoundError,
 } from '@modules/vehicle/domain/vehicle.errors';
 import { CreateExpenseDebtsCommand } from '@modules/debt/commands/create-expense-debts/create-expense-debts.service';
 import { AddExpenseCommand } from './add-expense.command';
@@ -32,6 +34,8 @@ export class AddExpenseService implements ICommandHandler {
       | VehicleAlreadySoldError
       | ExpenseImputationRequiresOwnerError
       | ExpenseSourceRequiredForOwnerError
+      | VehicleTaskNotFoundError
+      | VehicleTaskAlreadyLinkedError
     >
   > {
     const found = await this.vehicleRepo.findOneById(command.vehicleId);
@@ -60,6 +64,20 @@ export class AddExpenseService implements ICommandHandler {
     );
     if (invalidImputation) {
       return Err(new ExpenseImputationRequiresOwnerError());
+    }
+
+    const taskIds = [...new Set(command.taskIds ?? [])];
+    if (taskIds.length > 0) {
+      // The database can't tell that a task and an expense belong to the
+      // same vehicle, so it is checked here.
+      const tasks = await this.vehicleRepo.findTasks(
+        command.vehicleId,
+        taskIds,
+      );
+      if (tasks.length !== taskIds.length)
+        return Err(new VehicleTaskNotFoundError());
+      if (tasks.some((t) => t.expenseId))
+        return Err(new VehicleTaskAlreadyLinkedError());
     }
 
     const expenseId = randomUUID();
@@ -91,6 +109,14 @@ export class AddExpenseService implements ICommandHandler {
         date: command.date,
         payers,
       });
+
+      if (taskIds.length > 0) {
+        await this.vehicleRepo.linkTasksToExpense(
+          taskIds,
+          expenseId,
+          new Date(),
+        );
+      }
 
       if (debtPayers.length > 0) {
         await this.commandBus.execute(

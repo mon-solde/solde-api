@@ -134,3 +134,19 @@ export class VehicleSaleReimbursementRequiresOwnerError extends ExceptionBase {
     super(VehicleSaleReimbursementRequiresOwnerError.message, cause, metadata);
   }
 }
+
+export class VehicleTaskNotFoundError extends ExceptionBase {
+  static readonly message = 'Vehicle task not found';
+  public readonly code = 'VEHICLE_TASK.NOT_FOUND';
+  constructor(cause?: Error, metadata?: unknown) {
+    super(VehicleTaskNotFoundError.message, cause, metadata);
+  }
+}
+
+export class VehicleTaskAlreadyLinkedError extends ExceptionBase {
+  static readonly message = 'Vehicle task is already linked to an expense';
+  public readonly code = 'VEHICLE_TASK.ALREADY_LINKED';
+  constructor(cause?: Error, metadata?: unknown) {
+    super(VehicleTaskAlreadyLinkedError.message, cause, metadata);
+  }
+}

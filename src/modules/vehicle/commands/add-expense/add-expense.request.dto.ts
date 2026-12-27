@@ -65,4 +65,14 @@ export class AddExpenseRequestDto {
   @ValidateNested({ each: true })
   @Type(() => ExpensePayerDto)
   readonly payers: ExpensePayerDto[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Vehicle tasks this expense paid for — they get ticked off',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  readonly taskIds?: string[];
 }

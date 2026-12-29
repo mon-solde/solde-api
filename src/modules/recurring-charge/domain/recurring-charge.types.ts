@@ -1,5 +1,12 @@
 export type RecurringChargeType = 'AUTOMATIC' | 'MANUAL';
 
+// Monthly amounts, in cents.
+export interface RecurringChargeTotals {
+  automatic: number;
+  manual: number;
+  total: number;
+}
+
 export interface RecurringChargeProps {
   userId: string;
   name: string;

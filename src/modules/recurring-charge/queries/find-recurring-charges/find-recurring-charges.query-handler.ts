@@ -1,9 +1,12 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Ok, Result } from 'oxide.ts';
 import { PrismaService } from '@libs/db/prisma.service';
-import { OrderBy, Paginated } from '@libs/ddd';
+import { OrderBy } from '@libs/ddd';
 import { PaginatedParams, PaginatedQueryBase } from '@libs/ddd/query.base';
-import { RecurringChargeType } from '../../domain/recurring-charge.types';
+import {
+  RecurringChargeTotals,
+  RecurringChargeType,
+} from '../../domain/recurring-charge.types';
 
 export class FindRecurringChargesQuery extends PaginatedQueryBase {
   readonly userId: string;
@@ -31,6 +34,24 @@ export type RecurringChargeListItem = {
   isActive: boolean;
   inactiveAt: Date | null;
 };
+
+export type FindRecurringChargesResult = {
+  data: readonly RecurringChargeListItem[];
+  count: number;
+  limit: number;
+  page: number;
+  totals: RecurringChargeTotals;
+};
+
+function computeTotals(
+  versions: readonly { type: RecurringChargeType; amount: number }[],
+): RecurringChargeTotals {
+  const sum = (type: RecurringChargeType) =>
+    versions.filter((v) => v.type === type).reduce((s, v) => s + v.amount, 0);
+  const automatic = sum('AUTOMATIC');
+  const manual = sum('MANUAL');
+  return { automatic, manual, total: automatic + manual };
+}
 
 function buildOrderBy(orderBy: OrderBy) {
   switch (orderBy.field) {
@@ -62,7 +83,7 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
   // paginate on normally.
   async execute(
     query: FindRecurringChargesQuery,
-  ): Promise<Result<Paginated<RecurringChargeListItem>, never>> {
+  ): Promise<Result<FindRecurringChargesResult, never>> {
     const currentVersions = await this.prisma.recurringChargeHistory.findMany({
       where: {
         recurringCharge: {
@@ -87,7 +108,7 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
         : {}),
     };
 
-    const [histories, count] = await Promise.all([
+    const [histories, count, allMatching] = await Promise.all([
       this.prisma.recurringChargeHistory.findMany({
         where: historyWhere,
         include: { recurringCharge: true },
@@ -96,6 +117,11 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
         skip: query.offset,
       }),
       this.prisma.recurringChargeHistory.count({ where: historyWhere }),
+      // Totals must reflect every matching charge, not just the current page.
+      this.prisma.recurringChargeHistory.findMany({
+        where: historyWhere,
+        select: { type: true, amount: true },
+      }),
     ]);
 
     // recurringCharge is only nullable in Prisma's generated type because
@@ -120,8 +146,12 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
       };
     });
 
-    return Ok(
-      new Paginated({ data, count, limit: query.limit, page: query.page }),
-    );
+    return Ok({
+      data,
+      count,
+      limit: query.limit,
+      page: query.page,
+      totals: computeTotals(allMatching),
+    });
   }
 }

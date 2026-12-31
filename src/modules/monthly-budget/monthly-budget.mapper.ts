@@ -11,6 +11,13 @@ export class MonthlyBudgetMapper {
       month: budget.month,
       receivedAmount: budget.receivedAmount,
       savedAmount: budget.savedAmount,
+      takenBackAmount: budget.takenBackAmount ?? undefined,
+      takenBack: budget.takenBack.map((t) => ({
+        recurringChargeId: t.recurringChargeId ?? undefined,
+        label: t.label ?? undefined,
+        amount: t.amount,
+      })),
+      netSavedAmount: budget.netSavedAmount ?? undefined,
       recurringCharges: budget.recurringCharges.map((c) => ({
         id: c.id,
         recurringChargeId: c.recurringChargeId,

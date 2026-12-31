@@ -1,5 +1,6 @@
 import { Logger, Module, Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { SavingsModule } from '@modules/savings/savings.module';
 import { MonthlyBudgetMapper } from './monthly-budget.mapper';
 import { FindMonthlyBudgetsHttpController } from './queries/find-monthly-budgets/find-monthly-budgets.http.controller';
 import { FindMonthlyBudgetsQueryHandler } from './queries/find-monthly-budgets/find-monthly-budgets.query-handler';
@@ -19,7 +20,7 @@ const queryHandlers: Provider[] = [
 const mappers: Provider[] = [MonthlyBudgetMapper];
 
 @Module({
-  imports: [CqrsModule],
+  imports: [CqrsModule, SavingsModule],
   controllers: [...httpControllers],
   providers: [Logger, ...queryHandlers, ...mappers],
 })

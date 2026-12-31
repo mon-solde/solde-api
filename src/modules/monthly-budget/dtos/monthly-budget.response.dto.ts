@@ -26,6 +26,16 @@ export class MonthlyIncomeResponseDto {
   @ApiProperty({ required: false }) receivedAt?: Date;
 }
 
+export class TakenBackResponseDto {
+  @ApiProperty({
+    required: false,
+    description: 'Absent when the withdrawal has no reason',
+  })
+  recurringChargeId?: string;
+  @ApiProperty({ required: false }) label?: string;
+  @ApiProperty({ description: 'Amount in cents' }) amount: number;
+}
+
 export class MonthlyBudgetResponseDto {
   @ApiProperty() year: number;
   @ApiProperty() month: number;
@@ -35,6 +45,20 @@ export class MonthlyBudgetResponseDto {
     description: 'Received - charges in cents, 0 until they are covered',
   })
   savedAmount: number;
+  @ApiProperty({
+    required: false,
+    description:
+      'Taken back from savings in cents, absent before withdrawals were recorded',
+  })
+  takenBackAmount?: number;
+  @ApiProperty({ type: [TakenBackResponseDto] })
+  takenBack: TakenBackResponseDto[];
+  @ApiProperty({
+    required: false,
+    description:
+      'Received - charges - taken back in cents, absent until the month is over',
+  })
+  netSavedAmount?: number;
   @ApiProperty({ type: [MonthlyRecurringChargeResponseDto] })
   recurringCharges: MonthlyRecurringChargeResponseDto[];
   @ApiProperty({ type: [MonthlyIncomeResponseDto] })

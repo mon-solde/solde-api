@@ -1,5 +1,6 @@
 import { RequestContextService } from '@libs/application/context/AppRequestContext';
 import { PrismaService } from '@libs/db/prisma.service';
+import { SavingsEngine } from '@modules/savings/savings-engine.service';
 import { MonthlyBudgetNotFoundError } from '../domain/monthly-budget.errors';
 import {
   FindMonthlyBudgetQuery,
@@ -36,13 +37,31 @@ const prisma = {
   incomeSource: { findMany: jest.fn().mockResolvedValue([salary]) },
 } as unknown as PrismaService;
 
+const savingsEngine = {
+  getHistory: jest.fn().mockResolvedValue([
+    {
+      kind: 'WITHDRAWAL',
+      amount: 20000,
+      details: {
+        type: 'CHARGE',
+        recurringChargeId: 'food',
+        chargeName: 'Food',
+      },
+      date: new Date('2026-11-15'),
+    },
+  ]),
+} as unknown as SavingsEngine;
+
 async function list(props: {
   field?: string;
   param?: 'asc' | 'desc';
   page?: number;
   limit?: number;
 }) {
-  const result = await new FindMonthlyBudgetsQueryHandler(prisma).execute(
+  const result = await new FindMonthlyBudgetsQueryHandler(
+    prisma,
+    savingsEngine,
+  ).execute(
     new FindMonthlyBudgetsQuery({
       userId: 'user',
       page: props.page,
@@ -54,11 +73,12 @@ async function list(props: {
   return {
     months: page.data.map((b) => `${b.year}-${b.month}`),
     count: page.count,
+    netSaved: page.data.map((b) => b.netSavedAmount),
   };
 }
 
 function find(year: number, month: number) {
-  return new FindMonthlyBudgetQueryHandler(prisma).execute(
+  return new FindMonthlyBudgetQueryHandler(prisma, savingsEngine).execute(
     new FindMonthlyBudgetQuery({ userId: 'user', year, month }),
   );
 }
@@ -83,7 +103,7 @@ describe('monthly budget queries', () => {
     const page = await list({});
 
     // Assert
-    expect(page).toEqual({
+    expect(page).toMatchObject({
       months: ['2027-1', '2026-12', '2026-11', '2026-10'],
       count: 4,
     });
@@ -110,7 +130,26 @@ describe('monthly budget queries', () => {
     const page = await list({ page: 1, limit: 3 });
 
     // Assert
-    expect(page).toEqual({ months: ['2026-10'], count: 4 });
+    expect(page).toMatchObject({ months: ['2026-10'], count: 4 });
+  });
+
+  it('gives what was really saved, only for the finished months', async () => {
+    // Act
+    const page = await list({});
+
+    // Assert
+    expect(page.netSaved).toEqual([null, null, 150000, 150000]);
+  });
+
+  it('says what the money taken back in a month was for', async () => {
+    // Act
+    const budget = (await find(2026, 11)).unwrap();
+
+    // Assert
+    expect(budget).toMatchObject({
+      takenBack: [{ recurringChargeId: 'food', label: 'Food', amount: 20000 }],
+      netSavedAmount: 150000,
+    });
   });
 
   it('opens the next month without anything stored', async () => {

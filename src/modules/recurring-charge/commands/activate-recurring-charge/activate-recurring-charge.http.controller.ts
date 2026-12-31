@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   ForbiddenException,
   HttpCode,
@@ -19,6 +20,7 @@ import {
   RecurringChargeNotFoundError,
 } from '../../domain/recurring-charge.errors';
 import { ActivateRecurringChargeCommand } from './activate-recurring-charge.service';
+import { ActivateRecurringChargeRequestDto } from './activate-recurring-charge.request.dto';
 
 @Controller(routesV1.version)
 export class ActivateRecurringChargeHttpController {
@@ -33,12 +35,17 @@ export class ActivateRecurringChargeHttpController {
   async activate(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') chargeId: string,
+    @Body() body: ActivateRecurringChargeRequestDto,
   ): Promise<void> {
     const result: Result<
       boolean,
       RecurringChargeNotFoundError | RecurringChargeAccessDeniedError
     > = await this.commandBus.execute(
-      new ActivateRecurringChargeCommand({ chargeId, requesterId: user.id }),
+      new ActivateRecurringChargeCommand({
+        chargeId,
+        requesterId: user.id,
+        appliesToCurrentMonth: body.appliesToCurrentMonth,
+      }),
     );
 
     match(result, {

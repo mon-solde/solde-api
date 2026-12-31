@@ -11,6 +11,7 @@ import {
 export class DeactivateRecurringChargeCommand {
   readonly chargeId: string;
   readonly requesterId: string;
+  readonly appliesToCurrentMonth: boolean;
 
   constructor(props: DeactivateRecurringChargeCommand) {
     Object.assign(this, props);
@@ -39,8 +40,11 @@ export class DeactivateRecurringChargeService implements ICommandHandler {
     if (!charge.isOwnedBy(command.requesterId))
       return Err(new RecurringChargeAccessDeniedError());
 
-    charge.deactivate();
-    await this.repo.transaction(() => this.repo.save(charge));
+    // Idempotent — a second click must not add a version.
+    if (!charge.isActive) return Ok(true);
+
+    charge.deactivate(command.appliesToCurrentMonth);
+    await this.repo.transaction(() => this.repo.createNewVersion(charge));
     return Ok(true);
   }
 }

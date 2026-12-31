@@ -14,7 +14,7 @@ import { seedVehicles } from './seed/seed-vehicles';
 import { seedVehicleExpenses } from './seed/seed-vehicle-expenses';
 import { seedVehicleSale } from './seed/seed-vehicle-sale';
 import { seedDebts } from './seed/seed-debts';
-import { seedRecurringChargesAndBudgets } from './seed/seed-budgets';
+import { seedRecurringChargesAndIncomes } from './seed/seed-budgets';
 import { seedInitialSavings, seedSavings } from './seed/seed-savings';
 
 // Everything except the owner account goes through the HTTP API, so the API
@@ -76,7 +76,7 @@ async function main() {
   await seedVehicleSale(api, owner.uid, clio);
 
   await seedDebts(api, contacts);
-  await seedRecurringChargesAndBudgets(api);
+  await seedRecurringChargesAndIncomes(api, prisma);
   await seedSavings(api);
 
   console.log(`Seed done — sign in with ${OWNER_EMAIL} / ${OWNER_PASSWORD}`);

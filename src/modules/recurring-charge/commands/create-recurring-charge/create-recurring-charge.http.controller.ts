@@ -29,6 +29,7 @@ export class CreateRecurringChargeHttpController {
       amount: body.amount,
       type: body.type,
       dueDay: body.dueDay,
+      appliesToCurrentMonth: body.appliesToCurrentMonth,
     });
 
     const result: Result<AggregateID, never> = await this.commandBus.execute(

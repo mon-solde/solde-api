@@ -48,6 +48,7 @@ model Account {
   ownedVehicles       Vehicle[]
   debts               Debt[]
   recurringCharges    RecurringCharge[]
+  incomeSources       IncomeSource[]
   monthlyBudgets      MonthlyBudget[]
   manualSavingsEvents ManualSavingsEvent[]
 
@@ -351,7 +352,10 @@ model RecurringCharge {
   id         String    @id
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
+  /// Replaced by RecurringChargeHistory.isActive, dropped once migrated.
   inactiveAt DateTime?
+  /// Never hard-deleted, past months still need it: this only hides it.
+  deletedAt  DateTime?
 
   userId  String
   account Account                  @relation(fields: [userId], references: [userId], onDelete: Cascade)
@@ -367,22 +371,82 @@ model RecurringCharge {
 /// a charge). A month already generated keeps pointing to the exact
 /// version that was current when it was built, unaffected by later edits.
 model RecurringChargeHistory {
-  id                String              @id
-  name              String
-  amount            Int
-  type              RecurringChargeType
-  dueDay            Int?
-  createdAt         DateTime            @default(now())
+  id                     String              @id
+  name                   String
+  amount                 Int
+  type                   RecurringChargeType
+  /// Pausing or resuming is an edit like any other: it adds a version.
+  isActive               Boolean             @default(true)
+  /// "Apply to current month" box. true = counts from the month it was created,
+  /// false = from the next one.
+  appliesToCreationMonth Boolean             @default(false)
+  dueDay                 Int?
+  createdAt              DateTime            @default(now())
   /// Nullable, SetNull on delete — if the parent charge is deleted, this
   /// version must survive forever, since it's what keeps past months
   /// readable (same guarantee the old nullable FK on the monthly tables
   /// used to provide, just moved one level up).
-  recurringChargeId String?
+  recurringChargeId      String?
 
   recurringCharge RecurringCharge?         @relation(fields: [recurringChargeId], references: [id], onDelete: SetNull)
   monthlyCharges  MonthlyRecurringCharge[]
 
   @@map("recurring_charge_histories")
+}
+
+// ─── Income ───────────────────────────────────────────────────────────────────
+
+/// Never hard-deleted, past months still need it: deletedAt only hides it.
+model IncomeSource {
+  id        String    @id
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  userId   String
+  account  Account               @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  history  IncomeSourceHistory[]
+  received ReceivedIncome[]
+
+  @@map("income_sources")
+}
+
+/// One row per edit, holding the full state at that date. A month uses the
+/// most recent version that already counts for it.
+model IncomeSourceHistory {
+  id                     String   @id
+  name                   String
+  amount                 Int
+  /// Pausing or resuming is an edit like any other: it adds a version.
+  isActive               Boolean  @default(true)
+  /// "Apply to current month" box. true = counts from the month it was created,
+  /// false = from the next one.
+  appliesToCreationMonth Boolean  @default(false)
+  /// Day of month (1-31). Null when it can't be known in advance.
+  expectedDay            Int?
+  createdAt              DateTime @default(now())
+  incomeSourceId         String
+
+  incomeSource IncomeSource @relation(fields: [incomeSourceId], references: [id], onDelete: Cascade)
+
+  @@map("income_source_histories")
+}
+
+/// Money really received. year/month = the budget it funds, which can differ
+/// from receivedAt: a salary received on August 29th can fund September.
+model ReceivedIncome {
+  incomeSourceId String
+  year           Int
+  month          Int
+  amount         Int
+  receivedAt     DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  incomeSource IncomeSource @relation(fields: [incomeSourceId], references: [id], onDelete: Cascade)
+
+  @@id([incomeSourceId, year, month])
+  @@map("received_incomes")
 }
 
 // ─── Monthly budget ───────────────────────────────────────────────────────────

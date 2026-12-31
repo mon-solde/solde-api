@@ -23,6 +23,7 @@ export class CreateRecurringChargeService implements ICommandHandler {
       amount: command.amount,
       type: command.type,
       dueDay: command.dueDay,
+      appliesToCurrentMonth: command.appliesToCurrentMonth,
     });
 
     await this.repo.transaction(() => this.repo.insert(entity));

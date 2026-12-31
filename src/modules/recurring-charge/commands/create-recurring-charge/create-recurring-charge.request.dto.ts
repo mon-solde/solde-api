@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { RecurringChargeType } from '../../domain/recurring-charge.types';
 
 export class CreateRecurringChargeRequestDto {
@@ -26,4 +34,13 @@ export class CreateRecurringChargeRequestDto {
   @Min(1)
   @Max(31)
   readonly dueDay?: number;
+
+  @ApiProperty({
+    required: false,
+    default: true,
+    description: 'false = the charge only counts from next month',
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly appliesToCurrentMonth: boolean = true;
 }

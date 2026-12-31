@@ -7,5 +7,4 @@ export class RecurringChargeResponseDto extends ResponseBase {
   @ApiProperty({ enum: ['AUTOMATIC', 'MANUAL'] }) type: string;
   @ApiProperty({ required: false }) dueDay?: number;
   @ApiProperty() isActive: boolean;
-  @ApiProperty({ required: false }) inactiveAt?: Date;
 }

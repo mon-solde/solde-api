@@ -32,7 +32,6 @@ export type RecurringChargeListItem = {
   type: 'AUTOMATIC' | 'MANUAL';
   dueDay: number | null;
   isActive: boolean;
-  inactiveAt: Date | null;
 };
 
 export type FindRecurringChargesResult = {
@@ -86,14 +85,7 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
   ): Promise<Result<FindRecurringChargesResult, never>> {
     const currentVersions = await this.prisma.recurringChargeHistory.findMany({
       where: {
-        recurringCharge: {
-          userId: query.userId,
-          ...(query.status === 'ACTIVE'
-            ? { inactiveAt: null }
-            : query.status === 'INACTIVE'
-            ? { inactiveAt: { not: null } }
-            : {}),
-        },
+        recurringCharge: { userId: query.userId, deletedAt: null },
       },
       distinct: ['recurringChargeId'],
       orderBy: { createdAt: 'desc' },
@@ -102,6 +94,7 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
 
     const historyWhere = {
       id: { in: currentVersions.map((v) => v.id) },
+      ...(query.status ? { isActive: query.status === 'ACTIVE' } : {}),
       ...(query.type ? { type: query.type } : {}),
       ...(query.search
         ? { name: { contains: query.search, mode: 'insensitive' as const } }
@@ -141,8 +134,7 @@ export class FindRecurringChargesQueryHandler implements IQueryHandler {
         amount: h.amount,
         type: h.type,
         dueDay: h.dueDay,
-        isActive: charge.inactiveAt == null,
-        inactiveAt: charge.inactiveAt,
+        isActive: h.isActive,
       };
     });
 

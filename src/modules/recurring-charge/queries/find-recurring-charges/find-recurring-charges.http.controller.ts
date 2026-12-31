@@ -54,7 +54,6 @@ export class FindRecurringChargesHttpController {
           type: c.type,
           dueDay: c.dueDay ?? undefined,
           isActive: c.isActive,
-          inactiveAt: c.inactiveAt ?? undefined,
         }),
       ),
       count: page.count,

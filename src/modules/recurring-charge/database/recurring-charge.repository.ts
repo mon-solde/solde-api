@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '@libs/db/prisma.service';
@@ -18,6 +17,8 @@ export type RecurringChargeVersionModel = {
   amount: number;
   type: 'AUTOMATIC' | 'MANUAL';
   dueDay: number | null;
+  isActive: boolean;
+  appliesToCreationMonth: boolean;
 };
 
 export type RecurringChargeModel = {
@@ -25,7 +26,6 @@ export type RecurringChargeModel = {
   createdAt: Date;
   updatedAt: Date;
   userId: string;
-  inactiveAt: Date | null;
   // Always exactly one row: the most recent version, per the `include`
   // below (orderBy createdAt desc, take 1) — every charge has at least one
   // version by construction (insert() always creates it alongside the charge).
@@ -35,6 +35,22 @@ export type RecurringChargeModel = {
 const currentVersionInclude = {
   history: { orderBy: { createdAt: 'desc' as const }, take: 1 },
 };
+const notDeleted = { deletedAt: null };
+
+function toVersionRecord(
+  entity: RecurringChargeEntity,
+): RecurringChargeVersionModel {
+  const props = entity.getProps();
+  return {
+    id: props.currentVersionId,
+    name: props.name,
+    amount: props.amount,
+    type: props.type,
+    dueDay: props.dueDay ?? null,
+    isActive: props.isActive,
+    appliesToCreationMonth: props.appliesToCreationMonth,
+  };
+}
 
 @Injectable()
 export class RecurringChargeRepository
@@ -60,7 +76,7 @@ export class RecurringChargeRepository
     id: string,
   ): Promise<Option<RecurringChargeEntity>> {
     const result = await this.client.recurringCharge.findUnique({
-      where: { id },
+      where: { id, ...notDeleted },
       include: currentVersionInclude,
     });
     return result ? Some(this.mapper.toDomain(result)) : None;
@@ -68,7 +84,7 @@ export class RecurringChargeRepository
 
   async findAllByUserId(userId: string): Promise<RecurringChargeEntity[]> {
     const results = await this.client.recurringCharge.findMany({
-      where: { userId },
+      where: { userId, ...notDeleted },
       include: currentVersionInclude,
       orderBy: { createdAt: 'desc' },
     });
@@ -90,16 +106,7 @@ export class RecurringChargeRepository
     pagination: PaginatedQueryParams,
   ): Promise<Paginated<RecurringChargeEntity>> {
     const currentVersions = await this.client.recurringChargeHistory.findMany({
-      where: {
-        recurringCharge: {
-          userId,
-          ...(filters.status === 'ACTIVE'
-            ? { inactiveAt: null }
-            : filters.status === 'INACTIVE'
-            ? { inactiveAt: { not: null } }
-            : {}),
-        },
-      },
+      where: { recurringCharge: { userId, ...notDeleted } },
       distinct: ['recurringChargeId'],
       orderBy: { createdAt: 'desc' },
       select: { id: true },
@@ -107,6 +114,7 @@ export class RecurringChargeRepository
 
     const historyWhere = {
       id: { in: currentVersions.map((v) => v.id) },
+      ...(filters.status ? { isActive: filters.status === 'ACTIVE' } : {}),
       ...(filters.type ? { type: filters.type } : {}),
       ...(filters.search
         ? { name: { contains: filters.search, mode: 'insensitive' as const } }
@@ -138,7 +146,6 @@ export class RecurringChargeRepository
         createdAt: charge.createdAt,
         updatedAt: charge.updatedAt,
         userId: charge.userId,
-        inactiveAt: charge.inactiveAt,
         history: [h],
       });
     });
@@ -176,48 +183,25 @@ export class RecurringChargeRepository
       data: {
         id: entity.id,
         userId: props.userId,
-        inactiveAt: props.inactiveAt ?? null,
-        history: {
-          create: {
-            id: props.currentVersionId,
-            name: props.name,
-            amount: props.amount,
-            type: props.type,
-            dueDay: props.dueDay ?? null,
-          },
-        },
+        history: { create: toVersionRecord(entity) },
       },
     });
   }
 
-  // Only inactiveAt lives directly on RecurringCharge now — name/amount/
-  // type/dueDay are edited via createNewVersion(), never in place.
-  async save(entity: RecurringChargeEntity): Promise<void> {
-    const props = entity.getProps();
+  async createNewVersion(entity: RecurringChargeEntity): Promise<void> {
+    await this.client.recurringChargeHistory.create({
+      data: { recurringChargeId: entity.id, ...toVersionRecord(entity) },
+    });
+  }
+
+  // Soft delete: past months are still computed from this charge's versions.
+  override async delete(entity: RecurringChargeEntity): Promise<boolean> {
+    entity.validate();
     await this.client.recurringCharge.update({
       where: { id: entity.id },
-      data: { inactiveAt: props.inactiveAt ?? null },
+      data: { deletedAt: new Date() },
     });
-  }
-
-  async createNewVersion(
-    chargeId: string,
-    props: {
-      name: string;
-      amount: number;
-      type: 'AUTOMATIC' | 'MANUAL';
-      dueDay?: number;
-    },
-  ): Promise<void> {
-    await this.client.recurringChargeHistory.create({
-      data: {
-        id: randomUUID(),
-        recurringChargeId: chargeId,
-        name: props.name,
-        amount: props.amount,
-        type: props.type,
-        dueDay: props.dueDay ?? null,
-      },
-    });
+    await entity.publishEvents(this.logger, this.eventEmitter);
+    return true;
   }
 }

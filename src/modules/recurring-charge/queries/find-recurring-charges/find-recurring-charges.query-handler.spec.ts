@@ -9,6 +9,7 @@ type Charge = {
   amount: number;
   type: 'AUTOMATIC' | 'MANUAL';
   isActive?: boolean;
+  isDeleted?: boolean;
 };
 
 const charges: Charge[] = [
@@ -29,25 +30,31 @@ async function findCharges(
     limit?: number;
   } = {},
 ) {
-  const versions = rows.map((charge, index) => ({
-    id: `version-${index}`,
-    dueDay: null,
-    ...charge,
-    recurringCharge: {
-      id: `charge-${index}`,
-      createdAt: new Date('2026-12-01'),
-      updatedAt: new Date('2026-12-01'),
-      inactiveAt: charge.isActive === false ? new Date('2026-12-10') : null,
-    },
-  }));
+  // Every charge also has an older, active version: only the current one may
+  // decide its status.
+  const versions = rows.flatMap((charge, index) => {
+    const current = {
+      id: `version-${index}`,
+      dueDay: null,
+      ...charge,
+      isActive: charge.isActive ?? true,
+      recurringCharge: {
+        id: `charge-${index}`,
+        createdAt: new Date('2026-12-01'),
+        updatedAt: new Date('2026-12-01'),
+        deletedAt: charge.isDeleted ? new Date('2026-12-10') : null,
+      },
+    };
+    return [current, { ...current, id: `old-${index}`, isActive: true }];
+  });
 
   const matching = (where: any) =>
     versions.filter((v) => {
-      const inactiveAt = where.recurringCharge?.inactiveAt;
-      if (inactiveAt === null && v.recurringCharge.inactiveAt) return false;
-      if (inactiveAt?.not === null && !v.recurringCharge.inactiveAt)
+      if (where.recurringCharge?.deletedAt === null && v.isDeleted)
         return false;
       if (where.id && !where.id.in.includes(v.id)) return false;
+      if (where.isActive !== undefined && v.isActive !== where.isActive)
+        return false;
       if (where.type && v.type !== where.type) return false;
       const search = where.name?.contains.toLowerCase();
       return !search || v.name.toLowerCase().includes(search);
@@ -55,7 +62,10 @@ async function findCharges(
 
   const prisma = {
     recurringChargeHistory: {
-      findMany: async ({ where, take }: any) => matching(where).slice(0, take),
+      findMany: async ({ where, take, distinct }: any) =>
+        matching(where)
+          .filter((v) => !distinct || !v.id.startsWith('old-'))
+          .slice(0, take),
       count: async ({ where }: any) => matching(where).length,
     },
   } as unknown as PrismaService;
@@ -121,6 +131,26 @@ describe('FindRecurringChargesQueryHandler', () => {
       manual: 0,
       total: 4550,
     });
+  });
+
+  it('reads the status on the current version, not on an older one', async () => {
+    const active = await findCharges(charges, { status: 'ACTIVE' });
+    const inactive = await findCharges(charges, { status: 'INACTIVE' });
+
+    expect(active.data.map((c) => c.name)).not.toContain('Ancienne salle');
+    expect(inactive.data.map((c) => [c.name, c.isActive])).toEqual([
+      ['Ancienne salle', false],
+    ]);
+  });
+
+  it('hides deleted charges from the list and the totals', async () => {
+    const { data, totals } = await findCharges([
+      { name: 'Loyer', amount: 80000, type: 'AUTOMATIC' },
+      { name: 'Supprimée', amount: 500, type: 'AUTOMATIC', isDeleted: true },
+    ]);
+
+    expect(data.map((c) => c.name)).toEqual(['Loyer']);
+    expect(totals.total).toBe(80000);
   });
 
   it('returns zero totals when there is no charge', async () => {

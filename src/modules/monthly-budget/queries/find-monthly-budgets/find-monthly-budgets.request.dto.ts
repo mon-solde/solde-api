@@ -5,12 +5,12 @@ import { PaginatedQueryRequestDto } from '@libs/api/paginated-query.request.dto'
 export class FindMonthlyBudgetsRequestDto extends PaginatedQueryRequestDto {
   @ApiProperty({
     required: false,
-    enum: ['month', 'receivedSalary'],
+    enum: ['month', 'receivedAmount'],
     default: 'month',
   })
   @IsOptional()
-  @IsIn(['month', 'receivedSalary'])
-  readonly sortBy: 'month' | 'receivedSalary' = 'month';
+  @IsIn(['month', 'receivedAmount'])
+  readonly sortBy: 'month' | 'receivedAmount' = 'month';
 
   @ApiProperty({ enum: ['asc', 'desc'], default: 'desc', required: false })
   @IsOptional()

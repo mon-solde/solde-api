@@ -7,6 +7,7 @@ import { VehicleModule } from '@modules/vehicle/vehicle.module';
 import { WalletModule } from '@modules/wallet/wallet.module';
 import { DebtModule } from '@modules/debt/debt.module';
 import { ContactModule } from '@modules/contact/contact.module';
+import { IncomeSourceModule } from '@modules/income-source/income-source.module';
 import { RecurringChargeModule } from '@modules/recurring-charge/recurring-charge.module';
 import { MonthlyBudgetModule } from '@modules/monthly-budget/monthly-budget.module';
 import { SavingsModule } from '@modules/savings/savings.module';
@@ -44,6 +45,7 @@ const interceptors = [
     DebtModule,
     ContactModule,
     RecurringChargeModule,
+    IncomeSourceModule,
     MonthlyBudgetModule,
     SavingsModule,
     PrismaModule,

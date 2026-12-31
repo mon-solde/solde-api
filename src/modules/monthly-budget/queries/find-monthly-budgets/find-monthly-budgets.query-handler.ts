@@ -3,6 +3,9 @@ import { Ok, Result } from 'oxide.ts';
 import { PrismaService } from '@libs/db/prisma.service';
 import { OrderBy, Paginated } from '@libs/ddd';
 import { PaginatedParams, PaginatedQueryBase } from '@libs/ddd/query.base';
+import { monthsBetween } from '@libs/versioning/version-for-month';
+import { budgetMonths } from '../../domain/budget-months';
+import { MonthlyBudget, monthlyBudgetFor } from '../../domain/monthly-budget';
 
 export class FindMonthlyBudgetsQuery extends PaginatedQueryBase {
   readonly userId: string;
@@ -13,81 +16,55 @@ export class FindMonthlyBudgetsQuery extends PaginatedQueryBase {
   }
 }
 
-export type MonthlyBudgetListItem = {
-  id: string;
-  userId: string;
-  year: number;
-  month: number;
-  receivedSalary: number;
-  createdAt: Date;
-  updatedAt: Date;
-  recurringCharges: {
-    id: string;
-    recurringChargeId: string | null;
-    label: string;
-    amount: number;
-    type: 'AUTOMATIC' | 'MANUAL';
-    dueDay: number | null;
-  }[];
-};
-
-// 'month' sorts by year then month together (both in the same direction),
-// which is what makes it chronological rather than two independent sorts.
-function buildOrderBy(orderBy: OrderBy) {
-  switch (orderBy.field) {
-    case 'receivedSalary':
-      return [
-        { receivedSalary: orderBy.param },
-        { year: 'desc' as const },
-        { month: 'desc' as const },
-      ];
-    default:
-      return [{ year: orderBy.param }, { month: orderBy.param }];
+function sortBudgets(
+  budgets: readonly MonthlyBudget[],
+  orderBy: OrderBy,
+): MonthlyBudget[] {
+  const dir = orderBy.param === 'asc' ? 1 : -1;
+  if (orderBy.field === 'receivedAmount') {
+    return [...budgets].sort(
+      (a, b) =>
+        dir * (a.receivedAmount - b.receivedAmount) || monthsBetween(a, b),
+    );
   }
+  return [...budgets].sort((a, b) => dir * monthsBetween(b, a));
 }
 
+// Months are computed, so there is no table to sort or paginate: both happen
+// in memory, like the savings history.
 @QueryHandler(FindMonthlyBudgetsQuery)
 export class FindMonthlyBudgetsQueryHandler implements IQueryHandler {
   constructor(private readonly prisma: PrismaService) {}
 
   async execute(
     query: FindMonthlyBudgetsQuery,
-  ): Promise<Result<Paginated<MonthlyBudgetListItem>, never>> {
-    const where = { userId: query.userId };
-
-    const [results, count] = await Promise.all([
-      this.prisma.monthlyBudget.findMany({
-        where,
-        include: {
-          recurringCharges: { include: { recurringChargeHistory: true } },
-        },
-        orderBy: buildOrderBy(query.orderBy),
-        take: query.limit,
-        skip: query.offset,
+  ): Promise<Result<Paginated<MonthlyBudget>, never>> {
+    const [charges, incomeSources] = await Promise.all([
+      // Deleted ones included: they still count in the past months.
+      this.prisma.recurringCharge.findMany({
+        where: { userId: query.userId },
+        include: { history: true },
+        orderBy: { createdAt: 'asc' },
       }),
-      this.prisma.monthlyBudget.count({ where }),
+      this.prisma.incomeSource.findMany({
+        where: { userId: query.userId },
+        include: { history: true, received: true },
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
 
-    const data: MonthlyBudgetListItem[] = results.map((r) => ({
-      id: r.id,
-      userId: r.userId,
-      year: r.year,
-      month: r.month,
-      receivedSalary: r.receivedSalary,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-      recurringCharges: r.recurringCharges.map((c) => ({
-        id: c.id,
-        recurringChargeId: c.recurringChargeHistory.recurringChargeId,
-        label: c.recurringChargeHistory.name,
-        amount: c.recurringChargeHistory.amount,
-        type: c.recurringChargeHistory.type,
-        dueDay: c.recurringChargeHistory.dueDay,
-      })),
-    }));
+    const budgets = budgetMonths(charges, incomeSources, new Date()).map(
+      (budgetMonth) => monthlyBudgetFor(charges, incomeSources, budgetMonth),
+    );
+    const sorted = sortBudgets(budgets, query.orderBy);
 
     return Ok(
-      new Paginated({ data, count, limit: query.limit, page: query.page }),
+      new Paginated({
+        data: sorted.slice(query.offset, query.offset + query.limit),
+        count: budgets.length,
+        limit: query.limit,
+        page: query.page,
+      }),
     );
   }
 }

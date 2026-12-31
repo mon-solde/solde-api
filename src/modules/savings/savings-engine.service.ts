@@ -44,7 +44,7 @@ export interface SavingsBalances {
 
 // Pulled out of getBalances so callers that already have a history array
 // (e.g. a paginated query that filtered it) can derive balances without
-// paying for a second run of getHistory's six queries.
+// paying for a second run of getHistory's queries.
 export function computeBalances(
   history: readonly SavingsHistoryItem[],
 ): SavingsBalances {
@@ -78,9 +78,9 @@ export function computeBalances(
 //
 // Architecture note — why getHistory() isn't a SQL view:
 //
-// The savings list merges 6 heterogeneous Prisma sources (lent debts,
-// repayments, monthly savings, manual events, vehicle expenses, vehicle
-// sales) into one common shape. Unlike this app's other paginated domains
+// The savings list merges 8 heterogeneous Prisma sources (lent debts,
+// repayments, monthly savings, manual events, charge withdrawals, transfers,
+// vehicle expenses, vehicle sales) into one common shape. Unlike this app's other paginated domains
 // (debts, vehicles, recurring charges, contacts), there's no single table to
 // query — pagination/sorting/filtering happen in memory, on the already-
 // merged array (see find-savings-events.query-handler.ts), instead of via
@@ -90,7 +90,7 @@ export function computeBalances(
 // in theory allow fully native DB-side pagination. Considered and shelved
 // for now, for two reasons:
 //
-// 1. Four of the six sources are plain projections (a direct `UNION ALL`,
+// 1. Six of the eight sources are plain projections (a direct `UNION ALL`,
 //    no issue). Monthly savings are computed from the versions of the charges
 //    and incomes (@modules/monthly-budget/domain/savings-for-month.ts).
 //    Vehicle sales aren't a projection either: the amount that goes to
@@ -130,6 +130,8 @@ export class SavingsEngine {
       charges,
       incomeSources,
       manualEvents,
+      chargeWithdrawals,
+      transfers,
       vehicleExpenses,
       vehicleSales,
     ] = await Promise.all([
@@ -199,6 +201,30 @@ export class SavingsEngine {
           createdAt: true,
         },
       }),
+      this.prisma.chargeWithdrawal.findMany({
+        where: { recurringCharge: { userId } },
+        select: {
+          id: true,
+          source: true,
+          amount: true,
+          note: true,
+          isSettled: true,
+          date: true,
+          createdAt: true,
+          recurringCharge: {
+            select: {
+              id: true,
+              // Only the current version, for the name.
+              history: {
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+                select: { name: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.savingsTransfer.findMany({ where: { userId } }),
       this.prisma.expensePayer.findMany({
         where: { payerId: userId },
         select: {
@@ -334,17 +360,64 @@ export class SavingsEngine {
       }
     }
 
-    for (const m of manualEvents) {
+    for (const event of manualEvents) {
       items.push({
-        id: m.id,
-        kind: m.kind as SavingsMovementKind,
-        source: m.source as SavingsSource,
-        amount: m.amount,
-        details: { type: 'MANUAL', label: m.label },
-        isSettled: m.isSettled,
-        date: m.date,
-        createdAt: m.createdAt,
+        id: event.id,
+        kind: event.kind as SavingsMovementKind,
+        source: event.source as SavingsSource,
+        amount: event.amount,
+        details: { type: 'MANUAL', label: event.label },
+        isSettled: event.isSettled,
+        date: event.date,
+        createdAt: event.createdAt,
       });
+    }
+
+    for (const withdrawal of chargeWithdrawals) {
+      items.push({
+        id: withdrawal.id,
+        kind: 'WITHDRAWAL',
+        source: withdrawal.source as SavingsSource,
+        amount: withdrawal.amount,
+        details: {
+          type: 'CHARGE',
+          recurringChargeId: withdrawal.recurringCharge.id,
+          chargeName: withdrawal.recurringCharge.history[0].name,
+          label: withdrawal.note ?? undefined,
+        },
+        isSettled: withdrawal.isSettled,
+        date: withdrawal.date,
+        createdAt: withdrawal.createdAt,
+      });
+    }
+
+    for (const transfer of transfers) {
+      const from = transfer.from as SavingsSource;
+      const to: SavingsSource = from === 'BANK' ? 'CASH' : 'BANK';
+      const departure: SavingsHistoryItem = {
+        id: transfer.id,
+        kind: 'WITHDRAWAL',
+        source: from,
+        amount: transfer.amount,
+        details: {
+          type: 'TRANSFER',
+          from,
+          to,
+          label: transfer.note ?? undefined,
+        },
+        isSettled: transfer.isSettled,
+        date: transfer.date,
+        createdAt: transfer.createdAt,
+      };
+      items.push(departure);
+      // One row for both sides, but two entries once the money has arrived.
+      if (transfer.isSettled)
+        items.push({
+          ...departure,
+          id: `${transfer.id}-arrival`,
+          kind: 'ADDITION',
+          source: to,
+        });
     }
 
     for (const payer of vehicleExpenses) {

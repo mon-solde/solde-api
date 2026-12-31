@@ -1,22 +1,46 @@
 export type SavingsSource = 'BANK' | 'CASH';
 export type SavingsMovementKind = 'ADDITION' | 'WITHDRAWAL';
 
-export interface ManualSavingsEventProps {
+// What a withdrawal was for.
+export type WithdrawalReason =
+  | { type: 'CHARGE'; recurringChargeId: string }
+  // The money only moves between the bank and cash savings.
+  | { type: 'TRANSFER' };
+
+interface ManualSavingsEventBaseProps {
   userId: string;
-  kind: SavingsMovementKind;
   source: SavingsSource;
   amount: number;
-  label: string;
   date: Date;
-  // WITHDRAWAL: false = taken out of savings but not yet spent.
+  // WITHDRAWAL: false = taken out of savings but not yet spent, or not yet
+  // arrived for a transfer.
   // ADDITION: false = received but not yet deposited into savings.
   isSettled: boolean;
 }
+
+// Only a withdrawal can have a reason, and its label is then optional.
+export type ManualSavingsEventProps = ManualSavingsEventBaseProps &
+  (
+    | { kind: SavingsMovementKind; label: string; reason?: undefined }
+    | { kind: 'WITHDRAWAL'; label?: string; reason: WithdrawalReason }
+  );
 
 // What a history entry is about, as raw data. The API never builds a display
 // sentence: the client composes (and translates) it from `type` + params.
 export type SavingsEntryDetails =
   | { type: 'MANUAL'; label: string }
+  | {
+      type: 'CHARGE';
+      recurringChargeId: string;
+      chargeName: string;
+      label?: string;
+    }
+  | {
+      type: 'TRANSFER';
+      from: SavingsSource;
+      to: SavingsSource;
+      label?: string;
+    }
   | { type: 'DEBT'; contactName: string }
   | { type: 'REPAYMENT'; contactName: string; vehicleName?: string }
   | { type: 'BUDGET'; year: number; month: number; incomeNames: string[] }
@@ -29,6 +53,10 @@ export function searchableText(details: SavingsEntryDetails): string {
   switch (details.type) {
     case 'MANUAL':
       return details.label;
+    case 'CHARGE':
+      return [details.chargeName, details.label].filter(Boolean).join(' ');
+    case 'TRANSFER':
+      return details.label ?? '';
     case 'DEBT':
       return details.contactName;
     case 'REPAYMENT':

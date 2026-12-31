@@ -48,7 +48,7 @@ function matchesFilters(
   return true;
 }
 
-// The union of six sources has no single Prisma column to sort on, so this
+// The union of eight sources has no single Prisma column to sort on, so this
 // mirrors getHistory's own tie-breaking (date then createdAt) rather than
 // introducing a different rule per sort field.
 function sortHistory(

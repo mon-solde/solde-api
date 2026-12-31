@@ -1,5 +1,6 @@
 import { Logger, Module, Provider } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { RecurringChargeModule } from '@modules/recurring-charge/recurring-charge.module';
 import { MANUAL_SAVINGS_EVENT_REPOSITORY } from './savings.di-tokens';
 import { ManualSavingsEventRepository } from './database/savings-event.repository';
 import { ManualSavingsEventMapper } from './savings-event.mapper';
@@ -36,7 +37,7 @@ const repositories: Provider[] = [
 ];
 
 @Module({
-  imports: [CqrsModule],
+  imports: [CqrsModule, RecurringChargeModule],
   controllers: [...httpControllers],
   providers: [
     Logger,

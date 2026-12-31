@@ -15,3 +15,12 @@ export class ManualSavingsEventAccessDeniedError extends ExceptionBase {
     super(ManualSavingsEventAccessDeniedError.message, cause);
   }
 }
+
+export class UnusableChargeError extends ExceptionBase {
+  static readonly message =
+    'The reason of a withdrawal must be one of your active manual charges';
+  readonly code = 'SAVINGS.UNUSABLE_CHARGE';
+  constructor(cause?: Error) {
+    super(UnusableChargeError.message, cause);
+  }
+}

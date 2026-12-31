@@ -32,6 +32,8 @@ function engineWith(data: {
     repayment: none,
     expensePayer: none,
     vehicle: none,
+    chargeWithdrawal: none,
+    savingsTransfer: none,
     manualSavingsEvent: {
       findMany: jest.fn().mockResolvedValue(data.manualEvents ?? []),
     },

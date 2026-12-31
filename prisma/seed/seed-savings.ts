@@ -56,6 +56,9 @@ export async function seedInitialSavings(api: ApiClient): Promise<void> {
 export async function seedSavings(api: ApiClient): Promise<void> {
   const rng = createRng(19);
   const latest = yesterday();
+  const { data: manualCharges } = await api.get<{ data: { id: string }[] }>(
+    '/v1/recurring-charges?type=MANUAL&status=ACTIVE&limit=50',
+  );
 
   let date = monthsAgo(15);
   for (let i = 0; i < EVENT_COUNT; i++) {
@@ -77,8 +80,26 @@ export async function seedSavings(api: ApiClient): Promise<void> {
       source: pick(rng, ['BANK', 'CASH']),
       amount: toCents(amount),
       label,
+      ...(kind === 'WITHDRAWAL' && {
+        reason: {
+          type: 'CHARGE',
+          recurringChargeId: pick(rng, manualCharges).id,
+        },
+      }),
       date: date.toISOString(),
       isSettled: true,
+    });
+  }
+
+  // One transfer that has arrived, one still on the way.
+  for (const isSettled of [true, false]) {
+    await api.create('/v1/savings/events', {
+      kind: 'WITHDRAWAL',
+      source: isSettled ? 'BANK' : 'CASH',
+      amount: toCents(100),
+      reason: { type: 'TRANSFER' },
+      date: latest.toISOString(),
+      isSettled,
     });
   }
 }

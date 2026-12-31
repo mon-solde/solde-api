@@ -1,13 +1,33 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
+  IsNotEmpty,
+  IsObject,
   IsPositive,
   IsString,
   MaxLength,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+
+export class WithdrawalReasonRequestDto {
+  @ApiProperty({
+    enum: ['CHARGE', 'TRANSFER'],
+    description: 'TRANSFER = between the bank and cash savings',
+  })
+  @IsIn(['CHARGE', 'TRANSFER'])
+  type: 'CHARGE' | 'TRANSFER';
+
+  @ApiProperty({ required: false, description: 'Required for a CHARGE' })
+  @ValidateIf((reason: WithdrawalReasonRequestDto) => reason.type === 'CHARGE')
+  @IsString()
+  @IsNotEmpty()
+  recurringChargeId?: string;
+}
 
 export class CreateManualSavingsEventRequestDto {
   @ApiProperty({ enum: ['ADDITION', 'WITHDRAWAL'] })
@@ -23,10 +43,30 @@ export class CreateManualSavingsEventRequestDto {
   @IsPositive()
   amount: number;
 
-  @ApiProperty()
+  @ApiProperty({
+    required: false,
+    description: 'Required for an ADDITION, a precision for a WITHDRAWAL',
+  })
+  @ValidateIf(
+    ({ kind, label }: CreateManualSavingsEventRequestDto) =>
+      kind === 'ADDITION' || label !== undefined,
+  )
   @IsString()
   @MaxLength(150)
-  label: string;
+  label?: string;
+
+  @ApiProperty({
+    required: false,
+    type: WithdrawalReasonRequestDto,
+    description: 'Required for a WITHDRAWAL, ignored for an ADDITION',
+  })
+  @ValidateIf(
+    ({ kind }: CreateManualSavingsEventRequestDto) => kind === 'WITHDRAWAL',
+  )
+  @IsObject()
+  @ValidateNested()
+  @Type(() => WithdrawalReasonRequestDto)
+  reason?: WithdrawalReasonRequestDto;
 
   @ApiProperty()
   @IsDateString()

@@ -16,4 +16,32 @@ describe('searchableText', () => {
     // Assert
     expect(text).toBe('Bonus Salary');
   });
+
+  it('finds a withdrawal by its charge and by its precision', () => {
+    // Arrange
+    const details = {
+      type: 'CHARGE' as const,
+      recurringChargeId: 'unexpected',
+      chargeName: 'Unexpected',
+    };
+
+    // Act
+    const texts = [
+      searchableText(details),
+      searchableText({ ...details, label: 'Headphones' }),
+      searchableText({
+        type: 'TRANSFER',
+        from: 'CASH',
+        to: 'BANK',
+        label: 'Post office',
+      }),
+    ];
+
+    // Assert
+    expect(texts).toEqual([
+      'Unexpected',
+      'Unexpected Headphones',
+      'Post office',
+    ]);
+  });
 });

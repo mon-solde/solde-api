@@ -51,6 +51,7 @@ model Account {
   incomeSources       IncomeSource[]
   monthlyBudgets      MonthlyBudget[]
   manualSavingsEvents ManualSavingsEvent[]
+  savingsTransfers    SavingsTransfer[]
 
   @@map("accounts")
 }
@@ -357,9 +358,10 @@ model RecurringCharge {
   /// Never hard-deleted, past months still need it: this only hides it.
   deletedAt  DateTime?
 
-  userId  String
-  account Account                  @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  history RecurringChargeHistory[]
+  userId      String
+  account     Account                  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  history     RecurringChargeHistory[]
+  withdrawals ChargeWithdrawal[]
 
   @@map("recurring_charges")
 }
@@ -528,4 +530,57 @@ model ManualSavingsEvent {
   account Account @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
   @@map("manual_savings_events")
+}
+
+/// Money taken out of savings for a manual charge (e.g. groceries).
+/// The owner is the charge's owner, so there is no userId here.
+///
+/// WARNING: this table has a CHECK constraint that Prisma cannot show here.
+/// It is written by hand in the SQL migration
+/// 20261231200000_charge_withdrawals_and_savings_transfers:
+/// - charge_withdrawals_amount_positive: amount > 0
+model ChargeWithdrawal {
+  id                String        @id
+  recurringChargeId String
+  source            SavingsSource
+  /// CHECK in SQL: always > 0.
+  amount            Int
+  date              DateTime
+  /// false = taken out of savings (bank or cash), not spent yet.
+  isSettled         Boolean
+  note              String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  /// Charges are only hidden, never deleted: Cascade is for account deletion.
+  recurringCharge RecurringCharge @relation(fields: [recurringChargeId], references: [id], onDelete: Cascade)
+
+  @@index([recurringChargeId])
+  @@map("charge_withdrawals")
+}
+
+/// Money moved between the bank and cash savings, one row for both sides.
+/// It always arrives on the other side of `from`, so there is no `to`.
+///
+/// WARNING: this table has a CHECK constraint that Prisma cannot show here.
+/// It is written by hand in the SQL migration
+/// 20261231200000_charge_withdrawals_and_savings_transfers:
+/// - savings_transfers_amount_positive: amount > 0
+model SavingsTransfer {
+  id        String        @id
+  userId    String
+  from      SavingsSource
+  /// CHECK in SQL: always > 0.
+  amount    Int
+  date      DateTime
+  /// false = left `from`, not arrived on the other side yet.
+  isSettled Boolean
+  note      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  account Account @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("savings_transfers")
 }

@@ -87,6 +87,16 @@ export async function seedRecurringChargesAndIncomes(
         amount: 30,
         type: 'MANUAL',
       });
+      await createCharge('groceries', {
+        name: 'Groceries',
+        amount: 250,
+        type: 'MANUAL',
+      });
+      await createCharge('unexpected', {
+        name: 'Unexpected',
+        amount: 100,
+        type: 'MANUAL',
+      });
       await createCharge('homeInsurance', {
         name: 'Home insurance',
         amount: 18,

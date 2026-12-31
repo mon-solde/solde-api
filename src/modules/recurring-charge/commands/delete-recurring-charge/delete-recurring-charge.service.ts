@@ -39,7 +39,13 @@ export class DeleteRecurringChargeService implements ICommandHandler {
     if (!charge.isOwnedBy(command.requesterId))
       return Err(new RecurringChargeAccessDeniedError());
 
-    await this.repo.transaction(() => this.repo.delete(charge));
+    // The month in progress still counts it, the next ones don't.
+    const wasActive = charge.isActive;
+    if (wasActive) charge.deactivate(false);
+    await this.repo.transaction(async () => {
+      if (wasActive) await this.repo.createNewVersion(charge);
+      await this.repo.delete(charge);
+    });
     return Ok(true);
   }
 }

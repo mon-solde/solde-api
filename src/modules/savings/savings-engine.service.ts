@@ -6,6 +6,9 @@ import {
   computeProfitShares,
   sumAmounts,
 } from '@modules/vehicle/domain/profit-sharing';
+import { chargesForMonth } from '@modules/monthly-budget/domain/charges-for-month';
+import { incomesForMonth } from '@modules/monthly-budget/domain/incomes-for-month';
+import { savingsForMonth } from '@modules/monthly-budget/domain/savings-for-month';
 import {
   SavingsEntryDetails,
   SavingsMovementKind,
@@ -76,7 +79,7 @@ export function computeBalances(
 // Architecture note — why getHistory() isn't a SQL view:
 //
 // The savings list merges 6 heterogeneous Prisma sources (lent debts,
-// repayments, budget withdrawals, manual events, vehicle expenses, vehicle
+// repayments, monthly savings, manual events, vehicle expenses, vehicle
 // sales) into one common shape. Unlike this app's other paginated domains
 // (debts, vehicles, recurring charges, contacts), there's no single table to
 // query — pagination/sorting/filtering happen in memory, on the already-
@@ -87,8 +90,10 @@ export function computeBalances(
 // in theory allow fully native DB-side pagination. Considered and shelved
 // for now, for two reasons:
 //
-// 1. Five of the six sources are plain projections (a direct `UNION ALL`,
-//    no issue). The sixth — vehicle sales — isn't: the amount that goes to
+// 1. Four of the six sources are plain projections (a direct `UNION ALL`,
+//    no issue). Monthly savings are computed from the versions of the charges
+//    and incomes (@modules/monthly-budget/domain/savings-for-month.ts).
+//    Vehicle sales aren't a projection either: the amount that goes to
 //    the owner depends on computeInvestedByResponsibleParty +
 //    computeProfitShares (@modules/vehicle/domain/profit-sharing.ts), a
 //    split that's proportional on profit and equal on a deficit. Rewriting
@@ -122,7 +127,8 @@ export class SavingsEngine {
     const [
       lentDebts,
       lenderRepayments,
-      budgetWithdrawals,
+      charges,
+      incomeSources,
       manualEvents,
       vehicleExpenses,
       vehicleSales,
@@ -171,17 +177,14 @@ export class SavingsEngine {
           },
         },
       }),
-      this.prisma.monthlyBudgetSavingsWithdrawal.findMany({
-        where: { budget: { userId } },
-        select: {
-          id: true,
-          amount: true,
-          source: true,
-          isSettled: true,
-          date: true,
-          createdAt: true,
-          budget: { select: { month: true, year: true } },
-        },
+      // Deleted charges and sources included: they still count in the past.
+      this.prisma.recurringCharge.findMany({
+        where: { userId },
+        include: { history: true },
+      }),
+      this.prisma.incomeSource.findMany({
+        where: { userId },
+        include: { history: true, received: true },
       }),
       this.prisma.manualSavingsEvent.findMany({
         where: { userId },
@@ -303,21 +306,32 @@ export class SavingsEngine {
       });
     }
 
-    for (const w of budgetWithdrawals) {
-      items.push({
-        id: w.id,
-        kind: 'ADDITION',
-        source: w.source as SavingsSource,
-        amount: w.amount,
-        details: {
-          type: 'BUDGET',
-          year: w.budget.year,
-          month: w.budget.month,
-        },
-        isSettled: w.isSettled,
-        date: w.date,
-        createdAt: w.createdAt,
-      });
+    const receivedMonths = new Map(
+      incomeSources
+        .flatMap((source) => source.received)
+        .map(({ year, month }) => [`${year}-${month}`, { year, month }]),
+    );
+    for (const [key, budgetMonth] of receivedMonths) {
+      const savings = savingsForMonth(
+        incomesForMonth(incomeSources, budgetMonth),
+        chargesForMonth(charges, budgetMonth),
+      );
+      for (const saving of savings) {
+        items.push({
+          id: `budget-${key}-${saving.incomeSourceId}`,
+          kind: 'ADDITION',
+          source: 'BANK',
+          amount: saving.amount,
+          details: {
+            type: 'BUDGET',
+            ...budgetMonth,
+            incomeNames: saving.incomeNames,
+          },
+          isSettled: true,
+          date: saving.date,
+          createdAt: saving.date,
+        });
+      }
     }
 
     for (const m of manualEvents) {

@@ -19,14 +19,6 @@ export interface RecurringChargeRepositoryPort
     filters: RecurringChargeFilters,
     pagination: PaginatedQueryParams,
   ): Promise<Paginated<RecurringChargeEntity>>;
-  save(entity: RecurringChargeEntity): Promise<void>;
-  createNewVersion(
-    chargeId: string,
-    props: {
-      name: string;
-      amount: number;
-      type: RecurringChargeType;
-      dueDay?: number;
-    },
-  ): Promise<void>;
+  // Every change (values, pause, resume) is saved as a new version.
+  createNewVersion(entity: RecurringChargeEntity): Promise<void>;
 }

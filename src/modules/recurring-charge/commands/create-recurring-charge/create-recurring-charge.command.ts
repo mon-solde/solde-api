@@ -6,6 +6,7 @@ export class CreateRecurringChargeCommand {
   readonly amount: number;
   readonly type: RecurringChargeType;
   readonly dueDay?: number;
+  readonly appliesToCurrentMonth: boolean;
 
   constructor(props: CreateRecurringChargeCommand) {
     Object.assign(this, props);

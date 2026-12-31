@@ -24,15 +24,15 @@ write: HTTP controller → CommandBus → service → domain entity → reposito
 read:  HTTP controller → QueryBus → query handler → Prisma
 ```
 
-Modules (`src/modules`): `monthly-budget`, `recurring-charge`, `debt`, `savings`, `contact`, `vehicle`, `user`, `wallet`, `auth`. They talk through domain events, or by dispatching another module's command: adding a vehicle expense creates its debts this way. The import rules between layers are checked by `npm run deps:validate` ([dependency-cruiser](.dependency-cruiser.js)).
+Modules (`src/modules`): `monthly-budget`, `recurring-charge`, `income-source`, `debt`, `savings`, `contact`, `vehicle`, `user`, `wallet`, `auth`. They talk through domain events, or by dispatching another module's command: adding a vehicle expense creates its debts this way. The import rules between layers are checked by `npm run deps:validate` ([dependency-cruiser](.dependency-cruiser.js)).
 
 ## Key decisions
 
 | Decision | Why |
 |---|---|
-| [Recurring charges are versioned](prisma/schema.prisma): each edit adds a version, and a [generated month](src/modules/monthly-budget/commands/init-month/init-month.service.ts) keeps pointing to the version that was current | Changing a charge never rewrites the months already generated |
+| [Charges and incomes are versioned](prisma/schema.prisma): each edit adds a version, and a [month is computed](src/modules/monthly-budget/domain/monthly-budget.ts), never stored, from the versions that count for it | Changing a charge or an income never rewrites past months |
 | [Money is an integer in cents](src/libs/money/money.ts), handled with Dinero.js | No rounding error |
-| [Savings are computed, never stored](src/modules/savings/savings-engine.service.ts): the balances and the history are rebuilt from six sources (lent debts, repayments, budget withdrawals, manual movements, vehicle expenses, vehicle sales) | One entry feeds every page, so nothing is typed twice. Borrowed money never counts as savings. |
+| [Savings are computed, never stored](src/modules/savings/savings-engine.service.ts): the balances and the history are rebuilt from six sources (lent debts, repayments, monthly savings, manual movements, vehicle expenses, vehicle sales) | One entry feeds every page, so nothing is typed twice. Borrowed money never counts as savings. |
 | [A debt's status is derived](src/modules/debt/domain/debt.entity.ts) from its repayments, with two explicit overrides: settled by hand or forgiven | The status cannot disagree with the repayments |
 | A [vehicle sale](src/modules/vehicle/commands/declare-sale/declare-sale.service.ts) splits the profit by share and creates the debts between the beneficiaries. An expense paid [on behalf of someone](src/modules/vehicle/domain/profit-sharing.ts) counts as their investment and creates a debt | Handlers that write several tables run in one transaction, so a sale or an expense is never half recorded |
 | [Contacts are hidden, not deleted](src/modules/contact/database/contact.repository.ts) when they have history | A debt, an expense payment or a sale cannot lose the person it refers to |
@@ -40,7 +40,8 @@ Modules (`src/modules`): `monthly-budget`, `recurring-charge`, `debt`, `savings`
 
 ## What it does
 
-- **Monthly budget:** enter the salary, the active recurring charges are applied, and the remaining amount can be set aside into savings.
+- **Monthly budget:** the active charges and expected incomes appear by themselves. Confirm an income when it arrives; once the charges are covered, the rest goes into savings.
+- **Incomes:** several sources (salary, side job...), edited (versioned), paused and resumed like the charges.
 - **Recurring charges:** create, edit (versioned), deactivate and reactivate.
 - **Debts:** loans and borrowings with a contact, paid from bank, cash or both. Repayments, partial or full, mark as settled or forgive.
 - **Contacts:** the people you share money with.
@@ -68,7 +69,7 @@ Set `FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"` in `.env` to use the emulator
 
 ## What I'd improve
 
-- Automated tests: the end-to-end setup is there (Gherkin features, a real PostgreSQL, the Auth Emulator) but the business modules have no tests yet. The rules sit in domain entities, so they can be tested without a database.
+- Automated tests: the end-to-end setup is there (Gherkin features, a real PostgreSQL, the Auth Emulator) but several business modules (debts, contacts, vehicles) have no tests yet. The rules sit in domain entities, so they can be tested without a database.
 - Account creation: accounts come from the seed, there is no sign-up flow yet.
 - Template leftovers: the packages nothing uses any more (`@nestjs/jwt`, GraphQL).
 

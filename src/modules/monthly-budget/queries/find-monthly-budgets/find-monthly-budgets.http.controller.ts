@@ -7,15 +7,17 @@ import { Paginated } from '@libs/ddd';
 import { CurrentUser } from '@modules/auth/current-user.decorator';
 import { AuthenticatedUser } from '@modules/auth/domain/authenticated-user';
 import { MonthlyBudgetResponseDto } from '../../dtos/monthly-budget.response.dto';
-import {
-  FindMonthlyBudgetsQuery,
-  MonthlyBudgetListItem,
-} from './find-monthly-budgets.query-handler';
+import { MonthlyBudget } from '../../domain/monthly-budget';
+import { MonthlyBudgetMapper } from '../../monthly-budget.mapper';
+import { FindMonthlyBudgetsQuery } from './find-monthly-budgets.query-handler';
 import { FindMonthlyBudgetsRequestDto } from './find-monthly-budgets.request.dto';
 
 @Controller(routesV1.version)
 export class FindMonthlyBudgetsHttpController {
-  constructor(private readonly queryBus: QueryBus) {}
+  constructor(
+    private readonly queryBus: QueryBus,
+    private readonly mapper: MonthlyBudgetMapper,
+  ) {}
 
   @Get(routesV1.monthlyBudget.root)
   @ApiOperation({
@@ -27,7 +29,7 @@ export class FindMonthlyBudgetsHttpController {
     @Query() queryParams: FindMonthlyBudgetsRequestDto,
   ): Promise<Paginated<MonthlyBudgetResponseDto>> {
     const result: Result<
-      Paginated<MonthlyBudgetListItem>,
+      Paginated<MonthlyBudget>,
       never
     > = await this.queryBus.execute(
       new FindMonthlyBudgetsQuery({
@@ -40,25 +42,7 @@ export class FindMonthlyBudgetsHttpController {
 
     const page = result.unwrap();
     return new Paginated({
-      data: page.data.map(
-        (b): MonthlyBudgetResponseDto => ({
-          id: b.id,
-          createdAt: b.createdAt.toISOString(),
-          updatedAt: b.updatedAt.toISOString(),
-          userId: b.userId,
-          year: b.year,
-          month: b.month,
-          receivedSalary: b.receivedSalary,
-          recurringCharges: b.recurringCharges.map((c) => ({
-            id: c.id,
-            recurringChargeId: c.recurringChargeId ?? undefined,
-            label: c.label,
-            amount: c.amount,
-            type: c.type,
-            dueDay: c.dueDay ?? undefined,
-          })),
-        }),
-      ),
+      data: page.data.map((budget) => this.mapper.toResponse(budget)),
       count: page.count,
       limit: page.limit,
       page: page.page,

@@ -19,7 +19,7 @@ export type SavingsEntryDetails =
   | { type: 'MANUAL'; label: string }
   | { type: 'DEBT'; contactName: string }
   | { type: 'REPAYMENT'; contactName: string; vehicleName?: string }
-  | { type: 'BUDGET'; year: number; month: number }
+  | { type: 'BUDGET'; year: number; month: number; incomeNames: string[] }
   | { type: 'VEHICLE_EXPENSE'; expenseLabel: string; vehicleName: string }
   | { type: 'VEHICLE_SALE'; vehicleName: string };
 
@@ -36,7 +36,7 @@ export function searchableText(details: SavingsEntryDetails): string {
         .filter(Boolean)
         .join(' ');
     case 'BUDGET':
-      return '';
+      return details.incomeNames.join(' ');
     case 'VEHICLE_EXPENSE':
       return `${details.expenseLabel} ${details.vehicleName}`;
     case 'VEHICLE_SALE':

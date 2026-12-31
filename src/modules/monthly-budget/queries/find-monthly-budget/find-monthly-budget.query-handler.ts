@@ -1,6 +1,8 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { Err, Ok, Result } from 'oxide.ts';
 import { PrismaService } from '@libs/db/prisma.service';
+import { budgetMonths } from '../../domain/budget-months';
+import { MonthlyBudget, monthlyBudgetFor } from '../../domain/monthly-budget';
 import { MonthlyBudgetNotFoundError } from '../../domain/monthly-budget.errors';
 
 export class FindMonthlyBudgetQuery {
@@ -12,79 +14,32 @@ export class FindMonthlyBudgetQuery {
   }
 }
 
-export type BudgetSavingsWithdrawalModel = {
-  id: string;
-  amount: number;
-  source: string;
-  isSettled: boolean;
-  date: Date;
-};
-
-export type BudgetDetailModel = {
-  id: string;
-  userId: string;
-  year: number;
-  month: number;
-  receivedSalary: number;
-  createdAt: Date;
-  updatedAt: Date;
-  recurringCharges: {
-    id: string;
-    recurringChargeId: string | null;
-    label: string;
-    amount: number;
-    type: 'AUTOMATIC' | 'MANUAL';
-    dueDay: number | null;
-  }[];
-  savingsWithdrawals: BudgetSavingsWithdrawalModel[];
-};
-
 @QueryHandler(FindMonthlyBudgetQuery)
 export class FindMonthlyBudgetQueryHandler implements IQueryHandler {
   constructor(private readonly prisma: PrismaService) {}
 
   async execute(
     query: FindMonthlyBudgetQuery,
-  ): Promise<Result<BudgetDetailModel, MonthlyBudgetNotFoundError>> {
-    const result = await this.prisma.monthlyBudget.findUnique({
-      where: {
-        userId_year_month: {
-          userId: query.userId,
-          year: query.year,
-          month: query.month,
-        },
-      },
-      include: {
-        recurringCharges: { include: { recurringChargeHistory: true } },
-        savingsWithdrawals: true,
-      },
-    });
+  ): Promise<Result<MonthlyBudget, MonthlyBudgetNotFoundError>> {
+    const [charges, incomeSources] = await Promise.all([
+      // Deleted ones included: they still count in the past months.
+      this.prisma.recurringCharge.findMany({
+        where: { userId: query.userId },
+        include: { history: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.incomeSource.findMany({
+        where: { userId: query.userId },
+        include: { history: true, received: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
 
-    if (!result) return Err(new MonthlyBudgetNotFoundError());
+    const budgetMonth = budgetMonths(charges, incomeSources, new Date()).find(
+      (m) => m.year === query.year && m.month === query.month,
+    );
+    if (!budgetMonth) return Err(new MonthlyBudgetNotFoundError());
 
-    return Ok({
-      id: result.id,
-      userId: result.userId,
-      year: result.year,
-      month: result.month,
-      receivedSalary: result.receivedSalary,
-      createdAt: result.createdAt,
-      updatedAt: result.updatedAt,
-      recurringCharges: result.recurringCharges.map((c) => ({
-        id: c.id,
-        recurringChargeId: c.recurringChargeHistory.recurringChargeId,
-        label: c.recurringChargeHistory.name,
-        amount: c.recurringChargeHistory.amount,
-        type: c.recurringChargeHistory.type,
-        dueDay: c.recurringChargeHistory.dueDay,
-      })),
-      savingsWithdrawals: result.savingsWithdrawals.map((w) => ({
-        id: w.id,
-        amount: w.amount,
-        source: w.source,
-        isSettled: w.isSettled,
-        date: w.date,
-      })),
-    });
+    return Ok(monthlyBudgetFor(charges, incomeSources, budgetMonth));
   }
 }

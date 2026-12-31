@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ResponseBase } from '@libs/api/response.base';
 
 export class MonthlyRecurringChargeResponseDto {
   @ApiProperty() id: string;
@@ -10,27 +9,34 @@ export class MonthlyRecurringChargeResponseDto {
   @ApiProperty({ required: false }) dueDay?: number;
 }
 
-export class BudgetSavingsWithdrawalResponseDto {
-  @ApiProperty() id: string;
-  @ApiProperty({ description: 'Amount in cents' }) amount: number;
-  @ApiProperty({ enum: ['BANK', 'CASH'] }) source: string;
+export class MonthlyIncomeResponseDto {
+  @ApiProperty() incomeSourceId: string;
+  @ApiProperty() label: string;
   @ApiProperty({
-    description: 'false = amount set aside but not yet deposited into savings',
+    required: false,
+    description: 'Usual amount in cents, absent when nothing was expected',
   })
-  isSettled: boolean;
-  @ApiProperty() date: Date;
+  expectedAmount?: number;
+  @ApiProperty({ required: false }) expectedDay?: number;
+  @ApiProperty({
+    required: false,
+    description: 'Real amount in cents, absent until received',
+  })
+  receivedAmount?: number;
+  @ApiProperty({ required: false }) receivedAt?: Date;
 }
 
-export class MonthlyBudgetResponseDto extends ResponseBase {
-  @ApiProperty() userId: string;
+export class MonthlyBudgetResponseDto {
   @ApiProperty() year: number;
   @ApiProperty() month: number;
-  @ApiProperty({ description: 'Amount in cents' }) receivedSalary: number;
+  @ApiProperty({ description: 'Total really received, in cents' })
+  receivedAmount: number;
+  @ApiProperty({
+    description: 'Received - charges in cents, 0 until they are covered',
+  })
+  savedAmount: number;
   @ApiProperty({ type: [MonthlyRecurringChargeResponseDto] })
   recurringCharges: MonthlyRecurringChargeResponseDto[];
-}
-
-export class MonthlyBudgetDetailResponseDto extends MonthlyBudgetResponseDto {
-  @ApiProperty({ type: [BudgetSavingsWithdrawalResponseDto] })
-  savingsWithdrawals: BudgetSavingsWithdrawalResponseDto[];
+  @ApiProperty({ type: [MonthlyIncomeResponseDto] })
+  incomes: MonthlyIncomeResponseDto[];
 }

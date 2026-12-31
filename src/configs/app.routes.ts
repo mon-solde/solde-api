@@ -9,6 +9,7 @@ const walletsRoot = 'wallets';
 const debtsRoot = 'debts';
 const contactsRoot = 'contacts';
 const recurringChargesRoot = 'recurring-charges';
+const incomeSourcesRoot = 'income-sources';
 const savingsRoot = 'savings/events';
 const registrationFlowsRoot = 'registration-flows';
 const passengersRoot = 'passengers';
@@ -60,13 +61,7 @@ export const routesV1 = {
   },
   monthlyBudget: {
     root: 'monthly-budgets',
-    byId: 'monthly-budgets/:id',
     byYearMonth: 'monthly-budgets/:year/:month',
-    salary: 'monthly-budgets/:id/salary',
-    savingsWithdrawals: 'monthly-budgets/:id/savings-withdrawals',
-    savingsWithdrawalDeposit:
-      'monthly-budgets/:id/savings-withdrawals/:withdrawalId/deposit',
-    recurringCharges: 'monthly-budgets/:id/recurring-charges',
   },
   savings: {
     root: savingsRoot,
@@ -78,6 +73,14 @@ export const routesV1 = {
     byId: `${recurringChargesRoot}/:id`,
     activate: `${recurringChargesRoot}/:id/activate`,
     deactivate: `${recurringChargesRoot}/:id/deactivate`,
+  },
+  incomeSource: {
+    root: incomeSourcesRoot,
+    byId: `${incomeSourcesRoot}/:id`,
+    activate: `${incomeSourcesRoot}/:id/activate`,
+    deactivate: `${incomeSourcesRoot}/:id/deactivate`,
+    receivedIncomes: `${incomeSourcesRoot}/:id/received-incomes`,
+    receivedIncomeByYearMonth: `${incomeSourcesRoot}/:id/received-incomes/:year/:month`,
   },
   registrationFlow: {
     me: `${registrationFlowsRoot}/me`,

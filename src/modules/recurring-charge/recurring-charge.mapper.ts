@@ -35,7 +35,8 @@ export class RecurringChargeMapper
         amount: version.amount,
         type: version.type,
         dueDay: version.dueDay ?? undefined,
-        inactiveAt: record.inactiveAt ?? undefined,
+        isActive: version.isActive,
+        appliesToCreationMonth: version.appliesToCreationMonth,
         currentVersionId: version.id,
       },
     });
@@ -49,7 +50,6 @@ export class RecurringChargeMapper
     dto.type = props.type;
     dto.dueDay = props.dueDay;
     dto.isActive = entity.isActive;
-    dto.inactiveAt = props.inactiveAt;
     return dto;
   }
 }

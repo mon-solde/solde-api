@@ -11,19 +11,22 @@ import { incomesForMonth } from '@modules/monthly-budget/domain/incomes-for-mont
 import { savingsForMonth } from '@modules/monthly-budget/domain/savings-for-month';
 import {
   SavingsEntryDetails,
+  SavingsHistoryKind,
   SavingsMovementKind,
   SavingsSource,
 } from './domain/savings-event.types';
 
 export interface SavingsHistoryItem {
   id: string;
-  kind: SavingsMovementKind;
+  kind: SavingsHistoryKind;
+  // TRANSFER: the account the money left.
   source: SavingsSource;
   amount: number;
   details: SavingsEntryDetails;
   date: Date;
   // WITHDRAWAL: false = taken out of savings but not yet spent.
   // ADDITION: false = received but not yet deposited into savings.
+  // TRANSFER: false = left one account, not arrived on the other yet.
   isSettled: boolean;
   // Same-day entries (e.g. a loan and its same-day repayment) can't be
   // ordered by `date` alone, since it only carries day precision — this
@@ -45,26 +48,29 @@ export interface SavingsBalances {
 // Pulled out of getBalances so callers that already have a history array
 // (e.g. a paginated query that filtered it) can derive balances without
 // paying for a second run of getHistory's queries.
+// `account` limits the balances to one account.
 export function computeBalances(
   history: readonly SavingsHistoryItem[],
+  account?: SavingsSource,
 ): SavingsBalances {
-  let bank = 0;
-  let cash = 0;
+  const balances = { BANK: 0, CASH: 0 };
   let inPocket = 0;
-  for (const item of history) {
-    // A withdrawal leaves savings the moment it's taken out: until it's
-    // handed over, it's money in the pocket. An addition only lands in savings
-    // once deposited; until then it's in the pocket too.
-    if (item.kind === 'ADDITION' && !item.isSettled) {
-      inPocket += item.amount;
-      continue;
-    }
-    if (item.kind === 'WITHDRAWAL' && !item.isSettled) inPocket += item.amount;
+  const move = (source: SavingsSource, amount: number) => {
+    if (!account || source === account) balances[source] += amount;
+  };
+  for (const { kind, source, amount, details, isSettled } of history) {
+    // A withdrawal or a transfer leaves savings the moment it's taken out:
+    // until it's handed over or has arrived, it's money in the pocket. An
+    // addition only lands in savings once deposited; until then it's in the
+    // pocket too.
+    if (!isSettled) inPocket += amount;
 
-    const sign = item.kind === 'ADDITION' ? 1 : -1;
-    if (item.source === 'BANK') bank += sign * item.amount;
-    else cash += sign * item.amount;
+    if (kind !== 'ADDITION') move(source, -amount);
+    else if (isSettled) move(source, amount);
+
+    if (details.type === 'TRANSFER' && isSettled) move(details.to, amount);
   }
+  const { BANK: bank, CASH: cash } = balances;
   return { bank, cash, total: bank + cash, inPocket };
 }
 
@@ -393,31 +399,21 @@ export class SavingsEngine {
 
     for (const transfer of transfers) {
       const from = transfer.from as SavingsSource;
-      const to: SavingsSource = from === 'BANK' ? 'CASH' : 'BANK';
-      const departure: SavingsHistoryItem = {
+      items.push({
         id: transfer.id,
-        kind: 'WITHDRAWAL',
+        kind: 'TRANSFER',
         source: from,
         amount: transfer.amount,
         details: {
           type: 'TRANSFER',
           from,
-          to,
+          to: from === 'BANK' ? 'CASH' : 'BANK',
           label: transfer.note ?? undefined,
         },
         isSettled: transfer.isSettled,
         date: transfer.date,
         createdAt: transfer.createdAt,
-      };
-      items.push(departure);
-      // One row for both sides, but two entries once the money has arrived.
-      if (transfer.isSettled)
-        items.push({
-          ...departure,
-          id: `${transfer.id}-arrival`,
-          kind: 'ADDITION',
-          source: to,
-        });
+      });
     }
 
     for (const payer of vehicleExpenses) {

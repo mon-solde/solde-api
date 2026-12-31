@@ -133,27 +133,26 @@ describe('SavingsEngine transfer', () => {
     });
   });
 
-  it('shows one entry on each side, from the bank as well', async () => {
+  it('shows one entry, from the bank as well', async () => {
     // Act
     const history = await historyOf({
       transfers: [{ ...toTheBank, from: 'BANK' }],
     });
 
     // Assert
-    const details = { type: 'TRANSFER', from: 'BANK', to: 'CASH' };
     expect(history).toEqual([
       expect.objectContaining({
         id: 'transfer',
-        kind: 'WITHDRAWAL',
+        kind: 'TRANSFER',
         source: 'BANK',
-        details,
-      }),
-      expect.objectContaining({
-        id: 'transfer-arrival',
-        kind: 'ADDITION',
-        source: 'CASH',
-        details,
+        amount: 10000,
+        details: { type: 'TRANSFER', from: 'BANK', to: 'CASH' },
       }),
     ]);
+    expect(computeBalances(history)).toMatchObject({
+      bank: -10000,
+      cash: 10000,
+      total: 0,
+    });
   });
 });

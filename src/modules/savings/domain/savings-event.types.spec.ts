@@ -41,7 +41,7 @@ describe('searchableText', () => {
     expect(texts).toEqual([
       'Unexpected',
       'Unexpected Headphones',
-      'Post office',
+      'transfert Post office',
     ]);
   });
 });

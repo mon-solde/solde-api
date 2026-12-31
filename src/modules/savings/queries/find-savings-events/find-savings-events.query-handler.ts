@@ -7,11 +7,14 @@ import {
   SavingsHistoryItem,
   computeBalances,
 } from '../../savings-engine.service';
-import { searchableText } from '../../domain/savings-event.types';
+import {
+  SavingsHistoryKind,
+  searchableText,
+} from '../../domain/savings-event.types';
 
 export class FindSavingsHistoryQuery extends PaginatedQueryBase {
   readonly userId: string;
-  readonly kind?: 'ADDITION' | 'WITHDRAWAL';
+  readonly kind?: SavingsHistoryKind;
   readonly source?: 'BANK' | 'CASH';
   readonly search?: string;
 
@@ -37,7 +40,12 @@ function matchesFilters(
   query: FindSavingsHistoryQuery,
 ): boolean {
   if (query.kind && item.kind !== query.kind) return false;
-  if (query.source && item.source !== query.source) return false;
+  // Both accounts of a transfer count as its account.
+  const accounts =
+    item.details.type === 'TRANSFER'
+      ? [item.details.from, item.details.to]
+      : [item.source];
+  if (query.source && !accounts.includes(query.source)) return false;
   if (
     query.search &&
     !searchableText(item.details)
@@ -80,7 +88,7 @@ export class FindSavingsHistoryQueryHandler implements IQueryHandler {
     const sorted = sortHistory(filtered, query.orderBy);
 
     return Ok({
-      balances: computeBalances(filtered),
+      balances: computeBalances(filtered, query.source),
       data: sorted.slice(query.offset, query.offset + query.limit),
       count: filtered.length,
       limit: query.limit,

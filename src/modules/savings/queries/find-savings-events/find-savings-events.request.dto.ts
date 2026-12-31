@@ -3,10 +3,13 @@ import { IsIn, IsOptional, IsString } from 'class-validator';
 import { PaginatedQueryRequestDto } from '@libs/api/paginated-query.request.dto';
 
 export class FindSavingsEventsRequestDto extends PaginatedQueryRequestDto {
-  @ApiProperty({ required: false, enum: ['ADDITION', 'WITHDRAWAL'] })
+  @ApiProperty({
+    required: false,
+    enum: ['ADDITION', 'WITHDRAWAL', 'TRANSFER'],
+  })
   @IsOptional()
-  @IsIn(['ADDITION', 'WITHDRAWAL'])
-  readonly kind?: 'ADDITION' | 'WITHDRAWAL';
+  @IsIn(['ADDITION', 'WITHDRAWAL', 'TRANSFER'])
+  readonly kind?: 'ADDITION' | 'WITHDRAWAL' | 'TRANSFER';
 
   @ApiProperty({ required: false, enum: ['BANK', 'CASH'] })
   @IsOptional()

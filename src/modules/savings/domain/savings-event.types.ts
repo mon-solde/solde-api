@@ -1,6 +1,9 @@
 export type SavingsSource = 'BANK' | 'CASH';
 export type SavingsMovementKind = 'ADDITION' | 'WITHDRAWAL';
 
+// A transfer is neither: the money only changes place.
+export type SavingsHistoryKind = SavingsMovementKind | 'TRANSFER';
+
 // What a withdrawal was for.
 export type WithdrawalReason =
   | { type: 'CHARGE'; recurringChargeId: string }
@@ -48,7 +51,9 @@ export type SavingsEntryDetails =
   | { type: 'VEHICLE_SALE'; vehicleName: string };
 
 // Free text a search term is matched against — only user-entered or
-// user-owned names, never fixed wording the client composes itself.
+// user-owned names, never fixed wording the client composes itself. Except
+// for a transfer, which often has no text of its own: 'transfert' also
+// contains the English word.
 export function searchableText(details: SavingsEntryDetails): string {
   switch (details.type) {
     case 'MANUAL':
@@ -56,7 +61,7 @@ export function searchableText(details: SavingsEntryDetails): string {
     case 'CHARGE':
       return [details.chargeName, details.label].filter(Boolean).join(' ');
     case 'TRANSFER':
-      return details.label ?? '';
+      return ['transfert', details.label].filter(Boolean).join(' ');
     case 'DEBT':
       return details.contactName;
     case 'REPAYMENT':
